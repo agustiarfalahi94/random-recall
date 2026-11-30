@@ -17,24 +17,27 @@ Random Recall: Daily Practice
 ## Short description (max 80)
 
 ```
-Turn your own notes into daily recall drills. Streaks, stats, offline.
+Turn your notes into flashcards. Spaced repetition, active recall, daily quiz.
 ```
 
-Count: 69 characters.
+Count: 78 characters. Keeps the study keywords Play's search uses (flashcards, spaced
+repetition, active recall, quiz) while still describing what the app does.
 
 ## Full description (max 4000) — English
 
 ```
-Random Recall turns the notes you already keep into a few seconds of daily practice.
+Random Recall turns the notes you already keep into flashcards and a few seconds of daily practice.
 
 Write your own questions and answers — interview prep, a language you are learning,
 a course you are taking, exam facts — and the app brings one back at random, as often
-as you want, until it actually sticks.
+as you want, until it actually sticks. No spreadsheet, no separate flashcard app, no
+copying your study notes anywhere: if you can write it down, you can practice it.
 
 WHY IT WORKS
-Answering from memory (retrieval practice) is one of the most reliable ways to remember
-something. Re-reading a note feels productive but does very little. Random Recall makes
-the effective method the easy one.
+Answering from memory (active recall) is one of the most reliable ways to remember
+something. Spacing those questions out over days — spaced repetition — is the other half.
+Re-reading a note feels productive but does very little. Random Recall makes both
+proven methods the easy ones, without asking you to build a schedule by hand.
 
 HOW IT WORKS
 1. Add a question and its answer. Group them by topic — coffee, cooking, networking,
@@ -45,12 +48,13 @@ HOW IT WORKS
 4. Watch the streak and the per-topic statistics build up.
 
 WHAT IS INSIDE
-• Your own question bank, unlimited topics and questions
-• Reminder scheduling from a few to many times per day, on the days you choose
+• Your own flashcard deck: questions, answers and topics, unlimited
+• Spaced reminders from a few to many times per day, on the days you choose
 • Practice anytime from the home screen, without waiting for a notification
+• A short daily quiz with streaks, so a study habit builds itself
 • 7-day and 14-day challenge modes with badges and titles
-• Per-topic analytics: accuracy, attempts, weak spots
-• Streaks, undo, and an interactive first-run tour
+• Per-topic stats: accuracy, attempts, weak spots
+• Undo, and an interactive first-run tour
 • Optional account with cloud backup, so a new phone does not start from zero
 • Works offline; your questions stay on the device until you choose to sync
 • English and Bahasa Indonesia
@@ -70,16 +74,19 @@ Questions, feedback or a bug? Send it from Settings → Send feedback inside the
 ## Full description (max 4000) — Bahasa Indonesia
 
 ```
-Random Recall mengubah catatan yang sudah kamu punya menjadi latihan singkat setiap hari.
+Random Recall mengubah catatan yang sudah kamu punya menjadi flashcard dan latihan singkat setiap hari.
 
 Tulis pertanyaan dan jawabanmu sendiri — persiapan interview, bahasa yang sedang dipelajari,
 materi kuliah, atau fakta ujian — lalu aplikasi memunculkannya secara acak sesering yang
-kamu mau, sampai benar-benar melekat.
+kamu mau, sampai benar-benar melekat. Tanpa spreadsheet, tanpa aplikasi flashcard lain,
+tanpa menyalin catatan ke mana-mana: kalau bisa kamu tulis, bisa kamu latih.
 
 KENAPA CARA INI BEKERJA
-Menjawab dari ingatan (retrieval practice) adalah salah satu cara paling andal untuk
-mengingat sesuatu. Membaca ulang catatan terasa produktif, tapi hasilnya kecil. Random
-Recall membuat cara yang efektif jadi cara yang paling mudah.
+Menjawab dari ingatan (active recall) adalah salah satu cara paling andal untuk mengingat
+sesuatu. Memunculkannya berulang dengan jeda beberapa hari (spaced repetition) adalah
+separuh lainnya. Membaca ulang catatan terasa produktif, tapi hasilnya kecil. Random Recall
+membuat kedua cara yang terbukti itu jadi cara yang paling mudah, tanpa kamu harus menyusun
+jadwalnya sendiri.
 
 CARA PAKAI
 1. Tambahkan pertanyaan dan jawabannya, kelompokkan per topik — kopi, masak, jaringan,
@@ -89,12 +96,13 @@ CARA PAKAI
 4. Lihat streak dan statistik per topik terus bertambah.
 
 YANG ADA DI DALAMNYA
-• Bank soal milikmu sendiri, topik dan jumlah pertanyaan tanpa batas
-• Jadwal pengingat dari beberapa kali hingga sering dalam sehari, di hari pilihanmu
+• Dek flashcard milikmu sendiri: pertanyaan, jawaban, dan topik tanpa batas
+• Pengingat berjeda dari beberapa kali hingga sering dalam sehari, di hari pilihanmu
 • Latihan kapan saja dari halaman utama, tanpa menunggu notifikasi
+• Kuis harian singkat dengan streak, jadi kebiasaan belajar terbentuk sendiri
 • Mode tantangan 7 hari dan 14 hari dengan badge dan gelar
 • Statistik per topik: akurasi, percobaan, bagian yang masih lemah
-• Streak, undo, dan tur interaktif saat pertama kali membuka
+• Undo, dan tur interaktif saat pertama kali membuka
 • Akun opsional dengan cadangan di cloud, jadi ganti HP tidak mulai dari nol
 • Bisa dipakai offline; pertanyaan tetap di perangkat sampai kamu memilih sinkron
 • Bahasa Indonesia dan Inggris

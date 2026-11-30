@@ -7,24 +7,24 @@ uploaded; the top block always matches the version currently in `pubspec.yaml`.
 
 ## 0.14.4 (57)
 
-**en-US**
+**en-US** (fits 500 characters; user-facing, no build jargon)
 
 ```
-Compatibility update: Random Recall is now built for Android devices with 16 KB memory pages, so it
-keeps working (and keeps installing) as phones and Play shift to that format. The download is smaller
-too, and signing in with Google works on the Play Store version.
+Signing in with Google works again in the Play Store version, so cloud backup and sync are back.
+The app is also a smaller download and built for the newest Android versions, so it keeps
+installing and running on more phones.
 
-No new features; everything you already had is unchanged.
+Everything else is unchanged — your questions, streaks and stats are exactly where you left them.
 ```
 
 **id-ID**
 
 ```
-Pembaruan kompatibilitas: Random Recall kini dibangun untuk perangkat Android dengan halaman memori
-16 KB, jadi aplikasi tetap berjalan (dan tetap bisa dipasang) saat ponsel dan Play beralih ke format
-itu. Unduhan juga lebih kecil, dan masuk dengan Google berfungsi di versi Play Store.
+Masuk dengan Google di versi Play Store sudah berfungsi lagi, jadi cadangan dan sinkronisasi cloud
+kembali normal. Ukuran unduhan juga lebih kecil dan aplikasi dibangun untuk Android versi terbaru,
+jadi tetap bisa dipasang dan berjalan di lebih banyak ponsel.
 
-Tidak ada fitur baru; semua yang sudah ada tidak berubah.
+Selain itu tidak ada yang berubah — pertanyaan, streak, dan statistikmu tetap seperti sebelumnya.
 ```
 
 ---

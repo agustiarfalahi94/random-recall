@@ -557,3 +557,34 @@ release-notes block in `store/RELEASE_NOTES.md` is marked superseded so it is no
 second developer's debug key) needs the same three steps: add SHA-1 in Firebase, re-download
 `google-services.json`, rebuild with a higher `versionCode`. There is no way to pick the file up at
 runtime.
+
+## 18. Play install still failed sign-in (2026-11-30) — the wrong certificate was registered
+
+Section 17 registered a Play app-signing SHA-1 (`04:0C:9B:9E:…:BD`) read off the Console and shipped
+0.14.4 (57). The live Play build still returned `AuthService: Google Sign-In cancelled (canceled)`
+on the Xiaomi 12T.
+
+**Root cause.** The Console's app-signing page lists more than one certificate, and the one the live
+install validates against is Play's newer key: SHA-1 `C7:4B:73:59:F7:50:65:5A:2E:07:09:9B:47:EC:88:5D:87:D9:65:19`,
+SHA-256 `37:B5:…`. `04:0C:9B…` was registered but is not the signing key for that build, so
+Credential Manager saw an unknown certificate and `google_sign_in` reported `canceled` — the same
+silent failure as section 17, one certificate further along.
+
+**Fix (console only, no upload).** Added the `C7:4B` SHA-1 in Firebase → Project settings → Your apps,
+and the matching SHA-256 in App Check → Play Integrity; downloaded the regenerated
+`google-services.json` (now `d3a4d2ee…` upload, `a647ff68…` debug, `c74b7359…` Play). The
+already-published 0.14.4 (57) signs in afterwards, because the app-signing certificate is validated
+server-side and never ships inside the bundle (section 17). Verified on the live store build.
+
+**CI secret name.** The workflow reads `GOOGLE_SERVICES_JSON`, not `GOOGLE_SERVICES_JSON_BASE64`;
+the docs said the latter and were corrected (PR #49), and the secret was re-set to the regenerated
+file as a single-line Base64 string.
+
+**Lesson.** Before assuming a fingerprint is wrong, check which key the *installed* build is signed
+with (`apksigner verify --print-certs` on the installed split, or Play Console → App integrity →
+App signing key certificate, all of them). Register every certificate the Console lists.
+
+**Store copy.** Short description (78 characters), both full descriptions and the 0.14.4 "What's new"
+blocks were rewritten to be user-facing and keyword-aware; the paste-ready message for Tama —
+three text blocks plus the "Manage store presence" ask — is `store/TAMA-MESSAGE-0.14.4.md`, generated
+from `store/PLAY_STORE_LISTING.md` and `store/RELEASE_NOTES.md`.
