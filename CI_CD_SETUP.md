@@ -102,11 +102,11 @@ belongs in Firebase **App Check → Play Integrity** (not in `google-services.js
 holds SHA-1 `certificate_hash` entries); without it release App Check tokens are unverified.
 
 `android/app/google-services.json` is **gitignored** and injected by CI from the
-`GOOGLE_SERVICES_JSON_BASE64` secret, so a new fingerprint needs both steps — otherwise the AAB that CI
+`GOOGLE_SERVICES_JSON` secret, so a new fingerprint needs both steps — otherwise the AAB that CI
 attaches to a GitHub Release still ships the old certificate list:
 
 ```bash
-gh secret set GOOGLE_SERVICES_JSON_BASE64 < <(base64 -w 0 android/app/google-services.json)
+gh secret set GOOGLE_SERVICES_JSON < <(base64 -w 0 android/app/google-services.json)
 ```
 
 And because the certificate list is compiled into the APK, a fingerprint change only takes effect in a

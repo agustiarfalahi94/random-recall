@@ -540,13 +540,13 @@ Anyone debugging a future sign-in failure should check the Firebase fingerprint 
 bundled file.
 
 **The file is gitignored** (`.gitignore` line 53) and is injected at build time by CI from the
-`GOOGLE_SERVICES_JSON_BASE64` repository secret. Local builds use whatever sits in
+`GOOGLE_SERVICES_JSON` repository secret. Local builds use whatever sits in
 `android/app/google-services.json`; a tag build uses the secret. Rotating fingerprints therefore means
 re-setting that secret too, otherwise CI's release AAB — the one attached to a GitHub Release — still
 carries the old copy:
 
 ```bash
-base64 -w 0 android/app/google-services.json   # -> paste into GOOGLE_SERVICES_JSON_BASE64
+base64 -w 0 android/app/google-services.json   # -> paste into GOOGLE_SERVICES_JSON
 ```
 
 **Why 0.14.4 (57).** 56 was built and smoke-tested on the Xiaomi 15 but never uploaded; it was cheaper to
