@@ -15,6 +15,12 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 
 ### Note
 - The app-signing certificate list is **not** compiled into the APK: the bundle only packages `google_app_id` and `default_web_client_id` from that file, and Credential Manager validates the caller against the fingerprints registered in the Firebase project. The console step is therefore the fix; the JSON refresh keeps local and CI builds consistent with it.
+- **The fingerprint that actually fixed the live build was Play's newer app-signing key.** `04:0C:9B:9E:…:BD`, read off the Play Console's app-signing page earlier, is not the certificate the live install validates against: the store build is signed with `C7:4B:73:59:F7:50:65:5A:2E:07:09:9B:47:EC:88:5D:87:D9:65:19` (SHA-256 `37:B5:…`). With that SHA-1 added in Firebase (and the SHA-256 in App Check → Play Integrity), Google Sign-In works on the already-published 0.14.4 (57) build — verified on the Xiaomi 12T with no new upload. A Console page can list more than one signing certificate; register all of them.
+
+### Docs & store
+- **Store copy rewritten around how people actually search.** Short description is now 78 characters with the study keywords (flashcards, spaced repetition, active recall, daily quiz) instead of the abstract "recall drills" line; both full descriptions keep the existing voice and the "Honest About the Model" section but name the methods and the use cases earlier.
+- **"What's new" for 0.14.4 (57) is user-facing.** The previous block described 16 KB memory pages; it now leads with the Google sign-in fix, the smaller download and Android compatibility, and stays under Play's 500-character limit in both languages.
+- **`store/TAMA-MESSAGE-0.14.4.md`** holds the paste-ready message for the Play Console owner: the three text blocks plus the "Manage store presence" access request, generated from `store/PLAY_STORE_LISTING.md` and `store/RELEASE_NOTES.md` so the two cannot drift.
 
 ---
 
