@@ -5,6 +5,30 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 
 ---
 
+## [0.14.4] — 2026-11-25
+
+### Fixed
+- **Sign-in from Play was fixed at the source of truth: the Firebase project had no certificate for Google's app-signing key.** `android/app/google-services.json` carried only the upload-key (`d3a4d2ee…`) and debug (`a647ff68…`) certificates, while Google Play re-signs every upload with its own app-signing certificate (`04:0C:9B:9E:…:BD`). Credential Manager checks the calling app's signature against the Android OAuth clients registered in the project, so with only two certificates registered, `google_sign_in` returned `canceled` silently for everyone who installed from the store. The Play SHA-1 is now registered (and the matching SHA-256 in Firebase App Check → Play Integrity); the regenerated file is installed locally and re-injected into CI's `GOOGLE_SERVICES_JSON` secret.
+
+### Changed
+- **Version 0.14.4 (57)** — 56 was built and smoke-tested but never uploaded; 57 is the same code built against the refreshed `google-services.json`, so the local file, the CI secret and the console agree.
+
+### Note
+- The app-signing certificate list is **not** compiled into the APK: the bundle only packages `google_app_id` and `default_web_client_id` from that file, and Credential Manager validates the caller against the fingerprints registered in the Firebase project. The console step is therefore the fix; the JSON refresh keeps local and CI builds consistent with it.
+
+---
+
+## [0.14.3] — 2026-11-25
+
+### Fixed
+- **16 KB page-size crash risk removed.** Play flagged `base/lib/arm64-v8a/libtoolChecker.so` (and the x86_64 copy) as built against an NDK that is not 16 KB aligned — the kind of native library that crashes on 16 KB-page devices, and that Play blocks updates for from February 2027. The library came from RootBeer 0.1.0, bundled by `flutter_jailbreak_detection` 1.10.0 (unmaintained since 2023). The app now uses the maintained fork `flutter_jailbreak_detection_plus` 1.10.8, which carries RootBeer 0.1.1; every 64-bit `.so` in the bundle is 16 KB aligned (`LOAD` align `0x4000`+). The old plugin's AGP-8 namespace shim in `android/build.gradle.kts` is gone with it.
+- **DEX obfuscation raised out of Play's warning band.** `proguard-rules.pro` blanket-kept `com.google.firebase.**` and `com.google.android.gms.**`, which left those AARs entirely unrenamed and put Play's obfuscation metric at 18% (below the 25% threshold, "fix by Feb 2027"). Both AARs ship their own consumer ProGuard rules, so the keeps were redundant and are removed. Measured on the built bundles: DEX 15.72 MB → 10.93 MB.
+
+### Changed
+- **Version 0.14.3 (56)** — a new `versionCode` is required because 55 is already on Play.
+
+---
+
 ## [0.14.2] — 2026-11-18
 
 ### Fixed
@@ -22,8 +46,8 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 
 ### CI, docs & store listing
 - **The release AAB is now published on GitHub Releases**, next to the APK. It was an artifact only, so the one file the Play Console accepts could only be fetched from a workflow run that expires after 90 days; the `release` job now downloads both and attaches `RandomRecall-vX.Y.Z.aab`.
-- **The Play Store listing lives in `store/`**: `PLAY_STORE_LISTING.md` (name, short/long description in EN and ID, store settings, Data Safety draft, asset inventory), `RELEASE_NOTES.md` (the 500-character "What's new" blocks), `assets/` (512px icon, 1024×500 feature graphic in EN and ID, five 1080×1920 framed screenshots) and `raw/` (the untouched 1220×2712 captures).
-- **Store graphics are generated, not hand-drawn**: `tools/make_store_graphics.py` builds the feature graphics and icon from `assets/icon/app_icon.png`, and `tools/make_store_screenshots.py` frames the raw captures onto a 1080×1920 canvas. A raw 20:9 phone capture breaks Play's "long side at most twice the short side" rule, which is why the framing exists.
+- **The Play Store listing lives in `store/`**: `PLAY_STORE_LISTING.md` (name, short/long description in EN and ID, store settings, Data Safety draft, asset inventory), `RELEASE_NOTES.md` (the 500-character "What's new" blocks), `assets/` (512px icon, 1024×500 feature graphic in EN and ID, five 1080×1920 framed screenshots in English **and Bahasa Indonesia**) and `raw/` (the untouched device captures: 1220×2712 from the 12T, 1200×2670 from the 15 for the Indonesian set).
+- **Store graphics are generated, not hand-drawn**: `tools/make_store_graphics.py` builds the feature graphics and icon from `assets/icon/app_icon.png`, and `tools/make_store_screenshots.py` frames the raw captures onto a 1080×1920 canvas, per locale (`python3 tools/make_store_screenshots.py id` regenerates just the Indonesian set). A raw 20:9 phone capture breaks Play's "long side at most twice the short side" rule, which is why the framing exists.
 - **`AGENTS.md` now requires two things per task**: the app is force-stopped on any test device before the turn ends (a left-running app heats the phone and drains the battery), and no change goes unwritten — `CHANGELOG.md`, `docs/SESSION_NOTES.md`, `README.md`, `CI_CD_SETUP.md`, the version lines and `store/` move in the same commit as the code.
 - **`CI_CD_SETUP.md` reflects how Play uploads actually work** — no "Play pulls from GitHub" option exists, only AAB uploads are accepted, and every upload needs a higher `versionCode`.
 - **The privacy policy exists and is public.** `docs/privacy/` now holds a bilingual (English + Bahasa Indonesia) policy and a separate account-deletion page, served by GitHub Pages at `https://agustiarfalahi94.github.io/random-recall/privacy/`. Both are written against what the app actually does: local-first storage, an optional Firebase account, AdMob advertising with Google's consent form, and Analytics/Crashlytics that never receive question text. This was the missing URL blocking the AdMob consent message and the Play listing.

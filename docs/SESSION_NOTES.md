@@ -386,3 +386,174 @@ changes.
 **Gotcha:** Pages only serves from `main` (or `gh-pages`), so the policy is live only after the
 docs PR lands on `main` — a `develop`-only merge leaves a 404 that looks like a broken Pages
 setup.
+
+**Indonesian screenshots (Xiaomi 15).** The 15 shoots 1200x2670. Rather than tapping through the
+Settings screen to the language row, the app language was switched the same way a user would:
+Settings gear on Home → Language → Bahasa Indonesia (`app_locale` lives in
+`shared_prefs/FlutterSharedPreferences.xml`; editing it with `run-as` does **not** survive, the
+app rewrites the file at start-up — use the UI).
+
+Crop values differ per device: 96/200 for the 12T (with the ad strip), 140/60 for the 15, whose
+captures were taken with the network off so the banner collapsed and nothing needed cutting at
+the bottom. Captions and crops are now per locale in `tools/make_store_screenshots.py`; it writes
+`store/assets/screenshots/` and `store/assets/screenshots/id/`. The English output is byte-stable
+across runs, so regenerating it never shows up as a diff.
+
+**Screenshot content is the user's own notes.** The first practice question was about a vape
+pod, which has no business on a Play listing, so the pass skipped forward (skipping records no
+answer) to a photography question instead. Check every capture's text before publishing it.
+
+---
+
+## 15. AdMob US-states consent validated on device (2026-11-24)
+
+**The hash in `testDeviceIds` had gone stale, and it fails silently.** `AdMobConfig.testDeviceIds`
+listed `511C623543A19E3BE41273359A5C2BE8` for the Xiaomi 12T, but the UMP SDK printed
+`5D3CF4F41CC3120913A9E49299188C0E` — an unlisted device means `UMP_DEBUG_GEOGRAPHY=us` is **ignored
+without an error**, so the consent form never appears and it looks like a broken console message
+instead of a wrong device ID. The SDK does say so, but only as a console line:
+
+```
+Use new ConsentDebugSettings.Builder().addTestDeviceHashedId("5D3CF4F41CC3120913A9E49299188C0E") to set this as a debug device.
+```
+
+`testDeviceIds` now carries the current 12T hash. **When the override "does nothing", grep the UMP
+log for `addTestDeviceHashedId` before touching AdMob** — Android's advertising ID hash changes with
+a factory reset or a cleared GMS data store, so this is a recurring, not a one-time, gotcha.
+
+**Why the validation build was a profile build.** The 12T runs the release-signed `0.14.2+55` APK and
+is not debuggable, so `flutter run` cannot attach and a debug build would resolve Google's sample ad
+units. The build used the real App ID and units with the debug consent geography enabled:
+
+```bash
+flutter build apk --profile --dart-define=UMP_DEBUG_GEOGRAPHY=us
+zipalign -f -p 4 app-profile.apk app-profile-aligned.apk
+apksigner sign --ks android/app/release-keystore.jks ... app-profile-aligned.apk
+```
+
+Signing it with the **release keystore** let it install over the existing release app, so the app's
+data and its stored consent survived — no uninstall, no re-login.
+
+**What the device proved** (Xiaomi 12T / `22071212AG`, Android 15, US-states message published):
+
+- `AdService: UMP debug geography = us` and `canRequestAds=true`.
+- The SDK stored a US-privacy signal: `IABGPP_GppSID=7`, `IABGPP_HDR_GppString=DBABL~BAAAAAAAAg`.
+- Settings → **Ad privacy settings** appeared (the `FutureBuilder` on
+  `getPrivacyOptionsRequirementStatus()` returning `required`, which only happens once a message is
+  published) and opened **My data preferences** with "Allow the sale or sharing of my data" /
+  "Don't sell or share my data" / "Save and close". Screenshot: `device-validation/us-consent.png`.
+- Nothing was saved, so the tester's consent choice is unchanged.
+
+**Limits of this proof:** one regulated state matched, which confirms the message is live and the
+opt-out form renders — it does **not** prove the targeting list. That is an AdMob console value
+(US states → Targeting = all current and future supported states); check it there. The EEA/GDPR
+message was not exercised in this pass.
+
+**Restore afterwards.** The original release APK was reinstalled from the pre-install copy and the
+app force-stopped; `versionName=0.14.2`, `versionCode=55` unchanged. MIUI raised its battery-saver
+screen over the app on cold launch both times — `adb shell input keyevent 4` returns to the app.
+
+## 16. Play production caveats fixed (2026-11-25) — 16 KB native libs + DEX obfuscation
+
+The app is live on Play (`com.inkpebble.randomrecall`, internal production release `0.14.2 (55)`), and
+the Play Console -> Production page raised two blocking issues with a February 2027 deadline:
+
+1. **"Your app could crash on 16 KB devices"** — named `base/lib/arm64-v8a/libtoolChecker.so` and
+   `base/lib/x86_64/libtoolChecker.so`.
+2. **"DEX code optimization is below your threshold"** — Obfuscation 18%, threshold 25%.
+
+**Where `libtoolChecker.so` actually comes from.** Not Flutter, not the ads SDK: it is RootBeer's native
+library, bundled by `flutter_jailbreak_detection` 1.10.0 — a package last published in 2023 that pinned
+`com.scottyab:rootbeer:0.1.0`, compiled against a pre-NDK-r28 toolchain. Trace it with:
+
+```bash
+find "$HOME/.gradle/caches" -name 'libtoolChecker.so'   # -> .../transformed/rootbeer-0.1.0/jni/...
+```
+
+**Fix:** swapped to `flutter_jailbreak_detection_plus` 1.10.8 (maintained fork, same MethodChannel, class
+renamed `FlutterJailbreakDetection` -> `FlutterJailbreakDetectionPlus`, RootBeer 0.1.1). Only
+`lib/core/services/root_detection_service.dart` changed. The AGP-8 namespace shim for the old plugin in
+`android/build.gradle.kts` was deleted — the fork declares its own namespace.
+
+**How to verify 16 KB support without a device** (Play's console report is slow and vague): unzip the AAB
+and read the ELF `LOAD` segment alignment of every 64-bit `.so`; it must be `0x4000` (16 KB) or larger.
+Python one-liner in this repo's history is enough — parse `e_phoff` at `0x20`, then `p_align` at offset
+48 of each 64-bit program header. Current bundle: all 64-bit libs pass (`libapp`, `libflutter`,
+`libdartjni`, `libsqlite3`, `libdatastore_shared_counter`, `libtoolChecker`). `armeabi-v7a` is still 4 KB
+aligned, which is fine — the requirement is 64-bit only.
+
+**Why obfuscation sat at 18%.** `proguard-rules.pro` kept `com.google.firebase.**` and
+`com.google.android.gms.**` in full. Every Firebase/Play-services AAR already ships consumer ProGuard
+rules (e.g. `firebase-common-22.2.0/proguard.txt`), so the blanket keeps renamed nothing in the largest
+part of the DEX. Removing them (and keeping `io.flutter.**`, which Flutter does need) took the bundle
+from 15.72 MB of DEX to 10.93 MB. Play's percentage only refreshes after the next upload + processing.
+
+**Deliberately not done:** `-repackageclasses ''` / `-allowaccessmodification`. They would push the
+metric further but change class names wholesale, and no device was attached this session to smoke-test
+a release build — not worth risking a production update that Tama cannot roll back cheaply.
+
+**Play's "3 actions recommended" are advisory, not blocking:** edge-to-edge display and deprecated
+edge-to-edge APIs are raised against the Flutter engine's own DEX (this app never calls
+`SystemChrome`/`SystemUiMode`, and no `statusBarColor`/`navigationBarColor` exists in `res/values*`),
+and "recompile with 16 KB alignment" is the same item as issue 1, resolved by the plugin swap.
+
+**Still outstanding — Play App Signing fingerprints.** Google Play re-signs every upload, so the
+certificate Firebase must trust is Google's, not the local keystore's
+(`CN=Agustiar Falahi ... D3:A4:D2:EE:...`, upload key). Console-supplied app signing certificate:
+
+- SHA-1: `04:0C:9B:9E:B7:71:0F:70:56:00:DA:02:D3:CA:BD:92:DF:1C:EA:BD`
+- SHA-256: `98:A6:84:38:52:66:D0:02:A8:06:41:5D:59:C6:BC:7E:1E:41:B5:8A:B3:EF:77:29:3E:82:E0:2A:B4:79:6E:15`
+
+`android/app/google-services.json` still lists only the upload-key and debug hashes. Until the Play
+SHA-1 is added in Firebase (Project settings -> Your apps -> Add fingerprint) **and** the regenerated
+`google-services.json` is committed, Google Sign-In fails silently for everyone who installed from Play.
+The SHA-256 additionally belongs in Firebase App Check -> Play Integrity settings, or release App Check
+tokens stay unverified.
+
+## 17. Play signing fingerprints wired in (2026-11-25) — 0.14.4 (57)
+
+Section 16 left one gap: Firebase knew the upload-key and debug certificates but not Google Play's
+app-signing certificate, so a Play-installed build could not sign in. The console side is now done by
+the user (Project settings -> Your apps -> Add fingerprint, twice; App Check -> Play Integrity for the
+SHA-256), and the regenerated `google-services.json` is installed locally and in the CI secret by this
+section's change.
+
+**What the new file contains.** Three `client_type: 1` Android OAuth clients, one per signing
+certificate — `d3a4d2ee…` (upload key), `a647ff68…` (debug), `040c9b9e…` (Play app signing) — plus the
+unchanged `client_type: 3` web client `737631418905-koc163…`, which is the `serverClientId` v7 sign-in
+requires. Verify in one line:
+
+```bash
+grep -c certificate_hash android/app/google-services.json   # must print 3
+```
+
+SHA-256 exists nowhere in the file: Play Integrity validates it only against the App Check settings in
+the console, so there is nothing to commit for it.
+
+**The certificate hashes are not compiled into the app.** The google-services plugin only emits
+`google_app_id`, `gcm_defaultSenderId`, `google_api_key`, `project_id` and `default_web_client_id`
+(`build/app/generated/res/processReleaseGoogleServices/values/values.xml`); confirm on a finished bundle
+with `unzip -p app.aab base/resources.pb | strings | grep -c 040c9b` → 0. Credential Manager validates
+the installed signature **server-side** against the Android OAuth clients registered in the Firebase
+project, so **the console step is the actual fix** — the JSON is a local mirror of that registration.
+Anyone debugging a future sign-in failure should check the Firebase fingerprint list first, not the
+bundled file.
+
+**The file is gitignored** (`.gitignore` line 53) and is injected at build time by CI from the
+`GOOGLE_SERVICES_JSON` repository secret. Local builds use whatever sits in
+`android/app/google-services.json`; a tag build uses the secret. Rotating fingerprints therefore means
+re-setting that secret too, otherwise CI's release AAB — the one attached to a GitHub Release — still
+carries the old copy:
+
+```bash
+base64 -w 0 android/app/google-services.json   # -> paste into GOOGLE_SERVICES_JSON
+```
+
+**Why 0.14.4 (57).** 56 was built and smoke-tested on the Xiaomi 15 but never uploaded; it was cheaper to
+cut a clean versionCode than to reason about which console state 56 was built in. 0.14.3 (56)'s
+release-notes block in `store/RELEASE_NOTES.md` is marked superseded so it is not uploaded by mistake.
+
+**Gotcha for future signing changes.** Any new certificate (a new upload key, Play key rotation, a
+second developer's debug key) needs the same three steps: add SHA-1 in Firebase, re-download
+`google-services.json`, rebuild with a higher `versionCode`. There is no way to pick the file up at
+runtime.
