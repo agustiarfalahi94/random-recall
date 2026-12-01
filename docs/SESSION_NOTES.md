@@ -105,7 +105,7 @@ and verify everything on the code side and walk the user through the console ste
 
 ### A. Agent-side (code/CI — do these when asked to "prepare release")
 
-1. **Run the full validation**: `flutter analyze` (0 issues), `dart format --set-exit-if-changed lib/ test/`, `flutter test` (145/145).
+1. **Run the full validation**: `flutter analyze` (0 issues), `dart format --set-exit-if-changed lib/ test/`, `flutter test` (154/154).
 2. **Bump version** in `pubspec.yaml` (e.g. `0.13.19+50`) + add a `CHANGELOG.md` entry for it.
 3. **Build the release AAB locally** and verify it compiles + is obfuscated:
    ```bash
@@ -589,6 +589,7 @@ blocks were rewritten to be user-facing and keyword-aware; the paste-ready messa
 three text blocks plus the "Manage store presence" ask — is `store/TAMA-MESSAGE-0.14.4.md`, generated
 from `store/PLAY_STORE_LISTING.md` and `store/RELEASE_NOTES.md`.
 
+HEAD
 ## 19. The pre-tag gate and sign-in telemetry (2026-12-01)
 
 Two things that protect the *next* release, both from failures that shipped silently.
@@ -1330,3 +1331,40 @@ full week still being scheduled when every card sits on a 75-day interval. Whole
 **Where the claim stands.** `tools/claims.json` `spaced-repetition` now lists
 `review_schedule.dart` and its test under `proven_by`, and the note describes a real due-date
 schedule instead of disclaiming one.
+## 32. Reminder reliability screen for HyperOS / ColorOS / Funtouch (2026-12-01)
+
+**Why.** Reminders stop arriving on vendor Android for three ordinary reasons, none of which shows an
+error: the user denied `POST_NOTIFICATIONS` (Android 13+), `SCHEDULE_EXACT_ALARM` is denied by
+default on Android 14+ so the app silently falls back to inexact delivery, or the vendor battery
+manager pauses the app (the whole reason §17's MIUI path existed). The app already handled all three
+in code, but the only place a user could learn about them was the onboarding sheet and the MIUI
+bottom sheet — nothing on the settings path, and nothing for OPPO/realme/OnePlus or vivo/iQOO.
+
+**What was added.** `lib/core/notifications/reminder_health.dart` probes the three live states and
+maps manufacturer/brand onto `OemFamily {hyperos, colorOs, funtouch, stock}`. `oemFamilyFor` is pure
+and takes both fields because the vendor name lands in `manufacturer` on one device and in `brand` on
+another (Redmi reports `brand: Redmi`, POCO `brand: POCO`, realme `brand: realme`). The screen is
+`lib/screens/settings/reminder_health_screen.dart`, reachable from the settings sheet, and it re-probes
+on `AppLifecycleState.resumed` because every fix takes the user out of the app.
+
+**Deep links are best-effort by design.** Autostart activities are renamed between OS versions and
+carried by different packages (`com.coloros.safecenter`, `com.oplus.safecenter`,
+`com.oneplus.security`). The screen tries each candidate for the detected family and falls back to
+`AppSettings.openAppSettings()`, which always exists. A failed deep link must never block the steps —
+the numbered instructions are the actual fix, the button is a shortcut.
+
+**Deliberate omissions.** No WorkManager keep-alive and no "reliability score" — this screen reports
+what the OS reports and nothing more. The probe fails *open* (platform-channel errors read as
+"allowed"), because a false alarm on this screen would send users to change settings for no reason.
+Reusing `MiuiBatteryDialog` was rejected: it is a two-step MIUI-only sheet with no state, and the new
+screen has to show live state plus two more vendors.
+
+**Tests.** `test/core/notifications/reminder_health_test.dart` pins the manufacturer/brand mapping
+(including empty and mixed-case builds) and the issue list order. The probes themselves need a
+device, so they are untested here. Suite 154/154 after this branch.
+
+**Rebased onto `develop` on 2026-12-05.** The branch had been written against 2026-12-01 and sat 29
+commits behind, conflicting in three files. The section above was renumbered from §19 to §32 (that
+number had since been taken by the pre-tag gate), its three CHANGELOG bullets were folded into the
+existing `### Added` list instead of opening a second one, and the settings tile was re-inserted
+above the Manage categories row because `develop` had changed the same block.

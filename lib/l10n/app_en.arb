@@ -759,5 +759,70 @@
   "tourReplaySubtitle": "Replay the interactive guide",
   "adPrivacyTitle": "Ad privacy settings",
   "adPrivacySubtitle": "Review or change how your data is used for ads",
-  "adPrivacyUnavailable": "Ad privacy settings are not available right now."
+  "adPrivacyUnavailable": "Ad privacy settings are not available right now.",
+  "reminderHealthMenuItem": "Reminder reliability",
+  "reminderHealthMenuSubtitle": "Check whether your phone is blocking reminders",
+  "reminderHealthTitle": "Reminder reliability",
+  "reminderHealthIntro": "Some phones block apps in the background to save battery, and reminders stop arriving without showing any error. Check the three settings below.",
+  "reminderHealthChecking": "Checking…",
+  "reminderHealthAllGood": "All checks pass — reminders should arrive on time.",
+  "reminderHealthIssues": "{count, plural, =1{1 check needs attention} other{{count} checks need attention}}",
+  "@reminderHealthIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderHealthNotificationsLabel": "Notifications allowed",
+  "reminderHealthNotificationsOk": "Allowed",
+  "reminderHealthNotificationsBlocked": "Blocked — reminders cannot appear",
+  "reminderHealthExactLabel": "Exact alarms allowed",
+  "reminderHealthExactOk": "Allowed",
+  "reminderHealthExactBlocked": "Not allowed — reminders can be hours late",
+  "reminderHealthBatteryLabel": "Battery optimisation off",
+  "reminderHealthBatteryOk": "Unrestricted",
+  "reminderHealthBatteryBlocked": "Restricted — the phone may pause the app",
+  "reminderHealthFixBtn": "Fix",
+  "reminderHealthStepsTitle": "Steps for {oem}",
+  "@reminderHealthStepsTitle": {
+    "placeholders": {
+      "oem": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderHealthOpenAutostartBtn": "Open autostart settings",
+  "reminderHealthOpenBatteryBtn": "Open battery settings",
+  "reminderHealthOpenSettingsFailed": "Could not open settings — open them from your phone's Settings app.",
+  "reminderHealthTestBtn": "Send a test reminder now",
+  "reminderHealthTestHint": "The reminder appears in your notification bar right away. Lock the screen for a minute to check that it still arrives while the phone is idle.",
+  "reminderHealthTestSent": "Test reminder sent — check your notification bar.",
+  "reminderHealthTestFailed": "Could not send the test reminder: {error}",
+  "@reminderHealthTestFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "oemHyperosName": "HyperOS / MIUI",
+  "oemHyperosIntro": "Xiaomi, Redmi and POCO phones stop background apps unless you let them start automatically.",
+  "oemHyperosStep1": "Settings → Apps → Permissions → Autostart → turn on Random Recall.",
+  "oemHyperosStep2": "Settings → Battery → App battery saver → Random Recall → No restrictions.",
+  "oemHyperosStep3": "In Recents, long-press the Random Recall card and tap the lock icon so the phone never clears it.",
+  "oemColorOsName": "ColorOS / realme UI / OxygenOS",
+  "oemColorOsIntro": "OPPO, realme and OnePlus phones restrict background activity by default.",
+  "oemColorOsStep1": "Settings → Battery → App battery management → Random Recall → Allow background activity.",
+  "oemColorOsStep2": "Settings → Apps → Auto-launch → turn on Random Recall.",
+  "oemColorOsStep3": "In Recents, tap ⋮ on the Random Recall card and choose Lock.",
+  "oemFuntouchName": "Funtouch OS / OriginOS",
+  "oemFuntouchIntro": "vivo and iQOO phones run an aggressive background power manager.",
+  "oemFuntouchStep1": "iManager → App manager → Autostart → turn on Random Recall.",
+  "oemFuntouchStep2": "Settings → Battery → Background power consumption management → Random Recall → allow background power usage.",
+  "oemFuntouchStep3": "In Recents, long-press the Random Recall card and choose Lock.",
+  "oemStockName": "Android",
+  "oemStockIntro": "On stock Android the two settings above are all that matter. If reminders still miss, check that Battery Saver is off.",
+  "oemStockStep1": "Settings → Apps → Random Recall → Battery → Unrestricted.",
+  "oemStockStep2": "Settings → Battery → Battery Saver → off while you expect reminders."
 }

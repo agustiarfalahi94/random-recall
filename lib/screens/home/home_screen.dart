@@ -25,6 +25,7 @@ import '../question/question_screen.dart';
 import '../question/questions_list_screen.dart';
 import '../settings/faq_screen.dart';
 import '../settings/notification_schedule_screen.dart';
+import '../settings/reminder_health_screen.dart';
 import '../auth/display_name_setup_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -392,6 +393,43 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => const NotificationScheduleScreen(),
+                    ),
+                  );
+                },
+              ),
+
+              const Divider(),
+
+              // Why reminders do not arrive on HyperOS/ColorOS/Funtouch:
+              // one screen with the three OS switches, OEM steps and a test send.
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.shield_outlined,
+                      color: colorScheme.onPrimaryContainer,
+                      size: 22,
+                    ),
+                  ),
+                ),
+                title: Text(
+                  l10n.reminderHealthMenuItem,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(l10n.reminderHealthMenuSubtitle),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const ReminderHealthScreen(),
                     ),
                   );
                 },

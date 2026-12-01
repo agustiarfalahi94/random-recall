@@ -2737,6 +2737,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ad privacy settings are not available right now.'**
   String get adPrivacyUnavailable;
+
+  /// No description provided for @reminderHealthMenuItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder reliability'**
+  String get reminderHealthMenuItem;
+
+  /// No description provided for @reminderHealthMenuSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check whether your phone is blocking reminders'**
+  String get reminderHealthMenuSubtitle;
+
+  /// No description provided for @reminderHealthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder reliability'**
+  String get reminderHealthTitle;
+
+  /// No description provided for @reminderHealthIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Some phones block apps in the background to save battery, and reminders stop arriving without showing any error. Check the three settings below.'**
+  String get reminderHealthIntro;
+
+  /// No description provided for @reminderHealthChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get reminderHealthChecking;
+
+  /// No description provided for @reminderHealthAllGood.
+  ///
+  /// In en, this message translates to:
+  /// **'All checks pass — reminders should arrive on time.'**
+  String get reminderHealthAllGood;
+
+  /// No description provided for @reminderHealthIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 check needs attention} other{{count} checks need attention}}'**
+  String reminderHealthIssues(int count);
+
+  /// No description provided for @reminderHealthNotificationsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications allowed'**
+  String get reminderHealthNotificationsLabel;
+
+  /// No description provided for @reminderHealthNotificationsOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed'**
+  String get reminderHealthNotificationsOk;
+
+  /// No description provided for @reminderHealthNotificationsBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked — reminders cannot appear'**
+  String get reminderHealthNotificationsBlocked;
+
+  /// No description provided for @reminderHealthExactLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact alarms allowed'**
+  String get reminderHealthExactLabel;
+
+  /// No description provided for @reminderHealthExactOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed'**
+  String get reminderHealthExactOk;
+
+  /// No description provided for @reminderHealthExactBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Not allowed — reminders can be hours late'**
+  String get reminderHealthExactBlocked;
+
+  /// No description provided for @reminderHealthBatteryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery optimisation off'**
+  String get reminderHealthBatteryLabel;
+
+  /// No description provided for @reminderHealthBatteryOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrestricted'**
+  String get reminderHealthBatteryOk;
+
+  /// No description provided for @reminderHealthBatteryBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Restricted — the phone may pause the app'**
+  String get reminderHealthBatteryBlocked;
+
+  /// No description provided for @reminderHealthFixBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix'**
+  String get reminderHealthFixBtn;
+
+  /// No description provided for @reminderHealthStepsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps for {oem}'**
+  String reminderHealthStepsTitle(String oem);
+
+  /// No description provided for @reminderHealthOpenAutostartBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Open autostart settings'**
+  String get reminderHealthOpenAutostartBtn;
+
+  /// No description provided for @reminderHealthOpenBatteryBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Open battery settings'**
+  String get reminderHealthOpenBatteryBtn;
+
+  /// No description provided for @reminderHealthOpenSettingsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open settings — open them from your phone\'s Settings app.'**
+  String get reminderHealthOpenSettingsFailed;
+
+  /// No description provided for @reminderHealthTestBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a test reminder now'**
+  String get reminderHealthTestBtn;
+
+  /// No description provided for @reminderHealthTestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The reminder appears in your notification bar right away. Lock the screen for a minute to check that it still arrives while the phone is idle.'**
+  String get reminderHealthTestHint;
+
+  /// No description provided for @reminderHealthTestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Test reminder sent — check your notification bar.'**
+  String get reminderHealthTestSent;
+
+  /// No description provided for @reminderHealthTestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send the test reminder: {error}'**
+  String reminderHealthTestFailed(String error);
+
+  /// No description provided for @oemHyperosName.
+  ///
+  /// In en, this message translates to:
+  /// **'HyperOS / MIUI'**
+  String get oemHyperosName;
+
+  /// No description provided for @oemHyperosIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Xiaomi, Redmi and POCO phones stop background apps unless you let them start automatically.'**
+  String get oemHyperosIntro;
+
+  /// No description provided for @oemHyperosStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings → Apps → Permissions → Autostart → turn on Random Recall.'**
+  String get oemHyperosStep1;
+
+  /// No description provided for @oemHyperosStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings → Battery → App battery saver → Random Recall → No restrictions.'**
+  String get oemHyperosStep2;
+
+  /// No description provided for @oemHyperosStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'In Recents, long-press the Random Recall card and tap the lock icon so the phone never clears it.'**
+  String get oemHyperosStep3;
+
+  /// No description provided for @oemColorOsName.
+  ///
+  /// In en, this message translates to:
+  /// **'ColorOS / realme UI / OxygenOS'**
+  String get oemColorOsName;
+
+  /// No description provided for @oemColorOsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'OPPO, realme and OnePlus phones restrict background activity by default.'**
+  String get oemColorOsIntro;
+
+  /// No description provided for @oemColorOsStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings → Battery → App battery management → Random Recall → Allow background activity.'**
+  String get oemColorOsStep1;
+
+  /// No description provided for @oemColorOsStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings → Apps → Auto-launch → turn on Random Recall.'**
+  String get oemColorOsStep2;
+
+  /// No description provided for @oemColorOsStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'In Recents, tap ⋮ on the Random Recall card and choose Lock.'**
+  String get oemColorOsStep3;
+
+  /// No description provided for @oemFuntouchName.
+  ///
+  /// In en, this message translates to:
+  /// **'Funtouch OS / OriginOS'**
+  String get oemFuntouchName;
+
+  /// No description provided for @oemFuntouchIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'vivo and iQOO phones run an aggressive background power manager.'**
+  String get oemFuntouchIntro;
+
+  /// No description provided for @oemFuntouchStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'iManager → App manager → Autostart → turn on Random Recall.'**
+  String get oemFuntouchStep1;
+
+  /// No description provided for @oemFuntouchStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings → Battery → Background power consumption management → Random Recall → allow background power usage.'**
+  String get oemFuntouchStep2;
+
+  /// No description provided for @oemFuntouchStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'In Recents, long-press the Random Recall card and choose Lock.'**
+  String get oemFuntouchStep3;
+
+  /// No description provided for @oemStockName.
+  ///
+  /// In en, this message translates to:
+  /// **'Android'**
+  String get oemStockName;
+
+  /// No description provided for @oemStockIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'On stock Android the two settings above are all that matter. If reminders still miss, check that Battery Saver is off.'**
+  String get oemStockIntro;
+
+  /// No description provided for @oemStockStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings → Apps → Random Recall → Battery → Unrestricted.'**
+  String get oemStockStep1;
+
+  /// No description provided for @oemStockStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings → Battery → Battery Saver → off while you expect reminders.'**
+  String get oemStockStep2;
 }
 
 class _AppLocalizationsDelegate
