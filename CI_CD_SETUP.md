@@ -92,14 +92,17 @@ Every GitHub Actions runner generates a **random debug keystore**, so APKs from 
 | `D8:3D:DF:7A:0C:69:B8:AC:46:C6:B2:5B:43:F1:E6:6B:56:BF:5C:91` | CI test APKs (shared debug keystore) |
 | `A6:47:FF:68:C3:3F:36:3D:EC:6A:ED:76:C0:E9:94:89:DE:E0:64:E4` | Local debug builds (`flutter run`) |
 | `D3:A4:D2:EE:B9:94:1B:35:05:61:64:9B:ED:90:53:2E:96:8E:A0:BD` | Release keystore (GitHub distribution APK, and the AAB before Play re-signs it) |
-| `04:0C:9B:9E:B7:71:0F:70:56:00:DA:02:D3:CA:BD:92:DF:1C:EA:BD` | **Play Store installs** — Google Play App Signing, i.e. the certificate the app actually carries when installed from Play (added 2026-11-25) |
+| `C7:4B:73:59:F7:50:65:5A:2E:07:09:9B:47:EC:88:5D:87:D9:65:19` | **Play Store installs** — Google Play App Signing, i.e. the certificate the app actually carries when installed from Play |
+| ~~`04:0C:9B:9E:B7:71:0F:70:56:00:DA:02:D3:CA:BD:92:DF:1C:EA:BD`~~ | Superseded — listed on the same Console page but **not** the key the live build is signed with. Kept registered; it does nothing until Play rotates back to it (which it never will) |
 
 Play re-signs every upload with its own app-signing certificate, so the release-keystore row above is
-*not* what a Play-installed app presents: without the `04:0C:…` row, sign-in from Play fails silently
-while GitHub APKs keep working. The matching **SHA-256**
-`98:A6:84:38:52:66:D0:02:A8:06:41:5D:59:C6:BC:7E:1E:41:B5:8A:B3:EF:77:29:3E:82:E0:2A:B4:79:6E:15`
-belongs in Firebase **App Check → Play Integrity** (not in `google-services.json` — that file only
-holds SHA-1 `certificate_hash` entries); without it release App Check tokens are unverified.
+*not* what a Play-installed app presents: without the `C7:4B:…` row, sign-in from Play fails silently
+while GitHub APKs keep working. That is exactly what happened in 0.14.4 (57) — the `04:0C:…` row was
+added first and the Play build still failed until the `C7:4B:…` one was too (see
+`docs/SESSION_NOTES.md` §18; `python3 tools/preflight.py` now checks all three). The matching
+**SHA-256** `37:B5:…` belongs in Firebase **App Check → Play Integrity** (not in
+`google-services.json` — that file only holds SHA-1 `certificate_hash` entries); without it release
+App Check tokens are unverified.
 
 `android/app/google-services.json` is **gitignored** and injected by CI from the
 `GOOGLE_SERVICES_JSON` secret, so a new fingerprint needs both steps — otherwise the AAB that CI
@@ -227,6 +230,21 @@ Two hard rules that shape all of it:
    The `app-release.apk` on a Release exists for testers, not for Play.
 2. **Every upload needs a higher `versionCode`.** Uploading `0.14.2+55` twice is rejected even
    when the bytes are identical. Bump `version` in `pubspec.yaml` for every upload.
+
+### Preflight before tagging (2026-12-01)
+
+CI proves the code compiles and the tests pass; it does not prove the *artifact* is uploadable. One
+local command covers the rest, and it must run after the release build and before `git tag`:
+
+```bash
+flutter build appbundle --release
+python3 tools/preflight.py
+```
+
+It fails on a `versionCode` that is not higher than the last tag's, a `google-services.json` missing
+one of the three live signing certificates (or the `serverClientId` web client), a 64-bit `.so` in the
+bundle that is not 16 KB aligned, and store copy over Play's character limits. Exit code 1 with the
+failing row; do not tag past it. See `docs/SESSION_NOTES.md` §19.
 
 ### Enabling option B (push to the internal track)
 

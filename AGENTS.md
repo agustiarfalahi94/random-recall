@@ -22,7 +22,14 @@ flutter analyze                 # must say "No issues found!"
 dart format --output=none --set-exit-if-changed lib/ test/
 flutter test                    # 105/105
 flutter build apk --debug       # when native code or deps changed
+python3 tools/preflight.py      # before ANY v* tag — see below
 ```
+
+`tools/preflight.py` is the release gate: versionCode higher than the last tag, the three live
+certificates plus the `serverClientId` client in `google-services.json`, 16 KB alignment of every
+64-bit `.so` in the built bundle, and Play's character limits on the `store/` copy. Run it after
+`flutter build appbundle --release` and before `git tag`. It exits 1 with the failing line; never
+tag past a FAIL by "fixing" the check — bump the version or rebuild the bundle.
 
 ## Device testing hygiene (required)
 

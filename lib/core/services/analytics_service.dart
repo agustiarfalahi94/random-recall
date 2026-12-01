@@ -67,6 +67,73 @@ class AnalyticsService {
     }
   }
 
+  // ── Sign-in diagnostics ───────────────────────────────────────────────────
+
+  /// Records a sign-in attempt the user deliberately abandoned.
+  ///
+  /// Analytics only — no Crashlytics non-fatal, no stack trace. A cancellation
+  /// is not an error, and a record per back-press would bury the real ones.
+  /// The counter is still worth having: a Play signing-key rotation does *not*
+  /// produce a distinguishable error. Credential Manager refuses the
+  /// unregistered certificate and `google_sign_in` reports `canceled`, exactly
+  /// like a user closing the account sheet (docs/SESSION_NOTES.md §18). The
+  /// failure mode therefore shows up as `sign_in_canceled` climbing while
+  /// `login` (method `google`) stays flat — check that chart before believing
+  /// the next "sign-in is broken" report is a user problem.
+  Future<void> trackSignInCanceled({
+    required String method,
+    required String code,
+  }) async {
+    try {
+      await _analytics.logEvent(
+        name: 'sign_in_canceled',
+        parameters: {'method': method, 'code': code},
+      );
+    } catch (e) {
+      debugPrint('AnalyticsService.trackSignInCanceled error: $e');
+    }
+  }
+
+  /// Records a sign-in attempt that failed for a reason the user did not
+  /// choose: a non-cancel `GoogleSignInException`, a missing ID token, or a
+  /// `FirebaseAuthException`.
+  ///
+  /// Two surfaces on purpose: `sign_in_failed` carries the volume and the code
+  /// breakdown, while a grouped non-fatal Crashlytics record carries the stack
+  /// trace and description for the same occurrence. Release builds only for
+  /// Crashlytics — debug output belongs in logcat, not in the issue list.
+  ///
+  /// [reason] must stay low-cardinality (`google_sign_in.networkError`,
+  /// `firebase_auth.internal-error`) so the Crashlytics list reads as one row
+  /// per failure mode instead of one row per occurrence. Never pass a message
+  /// or an address here; these labels outlive the device.
+  Future<void> trackSignInFailed({
+    required String method,
+    required String reason,
+    Object? error,
+    StackTrace? stackTrace,
+  }) async {
+    try {
+      await _analytics.logEvent(
+        name: 'sign_in_failed',
+        parameters: {'method': method, 'reason': reason},
+      );
+    } catch (e) {
+      debugPrint('AnalyticsService.trackSignInFailed (analytics) error: $e');
+    }
+    if (kDebugMode) return;
+    try {
+      await FirebaseCrashlytics.instance.recordError(
+        error ?? StateError(reason),
+        stackTrace,
+        reason: reason,
+        fatal: false,
+      );
+    } catch (e) {
+      debugPrint('AnalyticsService.trackSignInFailed (crashlytics) error: $e');
+    }
+  }
+
   Future<void> trackQuestionAnswered({
     required bool isCorrect,
     required bool fromNotification,
