@@ -215,120 +215,159 @@ class _SettingsSheetState extends State<_SettingsSheet> {
         ? Icons.g_mobiledata_rounded
         : Icons.alternate_email_rounded;
 
-    return SingleChildScrollView(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-        child: Column(
-          mainAxisSize:
-              MainAxisSize.min, // Still min to keep it compact on large screens
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Handle bar
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            Text(
-              l10n.settingsTitle,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Sync Now button
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(Icons.sync_rounded, color: colorScheme.primary),
-              ),
-              title: Text(
-                l10n.syncDataNow,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(l10n.syncSubtitle),
-              trailing: _isSyncingManual
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh_rounded, size: 20),
-              onTap: _isSyncingManual ? null : _syncNow,
-            ),
-
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 14,
-                    color: colorScheme.onSurfaceVariant,
+    // The persistent ad banner is drawn above the whole app from main.dart, and
+    // a modal sheet only strips the *top* padding from MediaQuery. Without this
+    // SafeArea the sheet's content ran to the screen edge and the banner sat on
+    // top of the last row (Sign out). Consuming the bottom padding here reserves
+    // exactly the strip the banner occupies — the wrapper has already added the
+    // banner's height to it — which is what every Scaffold page in the app does.
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize
+                .min, // Still min to keep it compact on large screens
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Handle bar
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colorScheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(4),
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      l10n.syncSingleDeviceNote,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                        height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              Text(
+                l10n.settingsTitle,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Sync Now button
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.sync_rounded, color: colorScheme.primary),
+                ),
+                title: Text(
+                  l10n.syncDataNow,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(l10n.syncSubtitle),
+                trailing: _isSyncingManual
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded, size: 20),
+                onTap: _isSyncingManual ? null : _syncNow,
+              ),
+
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 14,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        l10n.syncSingleDeviceNote,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          height: 1.4,
+                        ),
                       ),
                     ),
+                  ],
+                ),
+              ),
+
+              const Divider(),
+
+              // Test notification button
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                ],
-              ),
-            ),
-
-            const Divider(),
-
-            // Test notification button
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+                  child: const Center(
+                    child: Text('🔔', style: TextStyle(fontSize: 20)),
+                  ),
                 ),
-                child: const Center(
-                  child: Text('🔔', style: TextStyle(fontSize: 20)),
+                title: Text(
+                  l10n.sendTestNotification,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
+                subtitle: Text(l10n.sendTestSubtitle),
+                trailing: _isSendingTest
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.chevron_right_rounded),
+                onTap: _isSendingTest ? null : _sendTestNotification,
               ),
-              title: Text(
-                l10n.sendTestNotification,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(l10n.sendTestSubtitle),
-              trailing: _isSendingTest
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.chevron_right_rounded),
-              onTap: _isSendingTest ? null : _sendTestNotification,
-            ),
 
-            const Divider(),
+              const Divider(),
 
-            if (TourService.enabled)
+              if (TourService.enabled)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Center(
+                      child: Icon(Icons.tour_outlined, size: 20),
+                    ),
+                  ),
+                  title: Text(
+                    l10n.tourReplayTile,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(l10n.tourReplaySubtitle),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    final onReplay = widget.onReplayTour;
+                    Navigator.of(context).pop();
+                    // Let the sheet-close animation finish before spotlighting.
+                    Future<void>.delayed(const Duration(milliseconds: 350), () {
+                      onReplay?.call();
+                    });
+                  },
+                ),
+
+              const Divider(),
+
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Container(
@@ -339,328 +378,300 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Center(
-                    child: Icon(Icons.tour_outlined, size: 20),
+                    child: Text('⏰', style: TextStyle(fontSize: 20)),
                   ),
                 ),
                 title: Text(
-                  l10n.tourReplayTile,
+                  l10n.notifScheduleMenuItem,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                subtitle: Text(l10n.tourReplaySubtitle),
+                subtitle: Text(l10n.notifScheduleMenuSubtitle),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
-                  final onReplay = widget.onReplayTour;
                   Navigator.of(context).pop();
-                  // Let the sheet-close animation finish before spotlighting.
-                  Future<void>.delayed(const Duration(milliseconds: 350), () {
-                    onReplay?.call();
-                  });
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const NotificationScheduleScreen(),
+                    ),
+                  );
                 },
               ),
 
-            const Divider(),
+              const Divider(),
 
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: colorScheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Center(
-                  child: Text('⏰', style: TextStyle(fontSize: 20)),
-                ),
-              ),
-              title: Text(
-                l10n.notifScheduleMenuItem,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(l10n.notifScheduleMenuSubtitle),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const NotificationScheduleScreen(),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: colorScheme.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                );
-              },
-            ),
-
-            const Divider(),
-
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: colorScheme.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Center(
-                  child: Text('🏷️', style: TextStyle(fontSize: 20)),
-                ),
-              ),
-              title: Text(
-                l10n.manageCategoriesMenuItem,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(l10n.manageCategoriesMenuSubtitle),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const ManageCategoriesScreen(),
+                  child: const Center(
+                    child: Text('🏷️', style: TextStyle(fontSize: 20)),
                   ),
-                );
-              },
-            ),
-
-            const Divider(),
-
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: colorScheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Center(
+                title: Text(
+                  l10n.manageCategoriesMenuItem,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(l10n.manageCategoriesMenuSubtitle),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const ManageCategoriesScreen(),
+                    ),
+                  );
+                },
+              ),
+
+              const Divider(),
+
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: colorScheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.rate_review_rounded,
+                      color: colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+                title: Text(
+                  l10n.sendFeedbackMenuItem,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(l10n.sendFeedbackMenuSubtitle),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _showFeedbackDialog(context),
+              ),
+
+              const Divider(),
+
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: colorScheme.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.help_outline_rounded,
+                      color: colorScheme.onTertiaryContainer,
+                    ),
+                  ),
+                ),
+                title: Text(
+                  l10n.faqMenuItem,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(l10n.faqMenuSubtitle),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute(builder: (_) => const FaqScreen()));
+                },
+              ),
+
+              const Divider(),
+
+              // Ad privacy entry point. Google requires a persistent way back to
+              // the UMP privacy options when the user's region/message needs it,
+              // so the row only appears when the SDK reports it as required.
+              FutureBuilder<bool>(
+                future: AdService.instance.isPrivacyOptionsRequired(),
+                builder: (context, snapshot) {
+                  if (snapshot.data != true) return const SizedBox.shrink();
+                  return Column(
+                    children: [
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: colorScheme.secondaryContainer,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Center(
+                            child: Icon(
+                              Icons.privacy_tip_outlined,
+                              color: colorScheme.onSecondaryContainer,
+                            ),
+                          ),
+                        ),
+                        title: Text(
+                          l10n.adPrivacyTitle,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(l10n.adPrivacySubtitle),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final nav = Navigator.of(context);
+                          final shown = await AdService.instance
+                              .showPrivacyOptionsForm();
+                          if (!shown) {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(l10n.adPrivacyUnavailable),
+                              ),
+                            );
+                          } else if (nav.canPop()) {
+                            nav.pop();
+                          }
+                        },
+                      ),
+                      const Divider(),
+                    ],
+                  );
+                },
+              ),
+
+              // Language switcher
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   child: Icon(
-                    Icons.rate_review_rounded,
-                    color: colorScheme.onSecondaryContainer,
+                    Icons.language_rounded,
+                    color: colorScheme.onPrimaryContainer,
                   ),
                 ),
-              ),
-              title: Text(
-                l10n.sendFeedbackMenuItem,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(l10n.sendFeedbackMenuSubtitle),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => _showFeedbackDialog(context),
-            ),
-
-            const Divider(),
-
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: colorScheme.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+                title: Text(
+                  l10n.language,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                child: Center(
-                  child: Icon(
-                    Icons.help_outline_rounded,
-                    color: colorScheme.onTertiaryContainer,
+                subtitle: Text(l10n.languageSubtitle),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _showLanguageDialog(context),
+              ),
+
+              const Divider(),
+
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.logout_rounded,
+                      color: colorScheme.onErrorContainer,
+                    ),
                   ),
                 ),
-              ),
-              title: Text(
-                l10n.faqMenuItem,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(l10n.faqMenuSubtitle),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(
-                  context,
-                ).push(MaterialPageRoute(builder: (_) => const FaqScreen()));
-              },
-            ),
-
-            const Divider(),
-
-            // Ad privacy entry point. Google requires a persistent way back to
-            // the UMP privacy options when the user's region/message needs it,
-            // so the row only appears when the SDK reports it as required.
-            FutureBuilder<bool>(
-              future: AdService.instance.isPrivacyOptionsRequired(),
-              builder: (context, snapshot) {
-                if (snapshot.data != true) return const SizedBox.shrink();
-                return Column(
+                title: Text(
+                  l10n.signOut,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Row(
                   children: [
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: colorScheme.secondaryContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Center(
-                          child: Icon(
-                            Icons.privacy_tip_outlined,
-                            color: colorScheme.onSecondaryContainer,
-                          ),
-                        ),
-                      ),
-                      title: Text(
-                        l10n.adPrivacyTitle,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(l10n.adPrivacySubtitle),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final nav = Navigator.of(context);
-                        final shown = await AdService.instance
-                            .showPrivacyOptionsForm();
-                        if (!shown) {
-                          messenger.showSnackBar(
-                            SnackBar(content: Text(l10n.adPrivacyUnavailable)),
-                          );
-                        } else if (nav.canPop()) {
-                          nav.pop();
-                        }
-                      },
+                    Icon(
+                      providerIcon,
+                      size: 14,
+                      color: colorScheme.onSurfaceVariant,
                     ),
-                    const Divider(),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        '$providerLabel • ${user?.email ?? "User"}',
+                        style: const TextStyle(fontSize: 12),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
-                );
-              },
-            ),
-
-            // Language switcher
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  Icons.language_rounded,
-                  color: colorScheme.onPrimaryContainer,
-                ),
-              ),
-              title: Text(
-                l10n.language,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(l10n.languageSubtitle),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => _showLanguageDialog(context),
-            ),
+                onTap: () async {
+                  final l10n = AppLocalizations.of(context)!;
+                  // Use the root navigator directly — Navigator.of(context) inside a
+                  // bottom sheet can resolve to the sheet's sub-tree navigator and
+                  // silently fail to clear routes on the MaterialApp navigator.
+                  final rootNav = navigatorKey.currentState!;
+                  final messenger = ScaffoldMessenger.of(context);
 
-            const Divider(),
-
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: colorScheme.errorContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Center(
-                  child: Icon(
-                    Icons.logout_rounded,
-                    color: colorScheme.onErrorContainer,
-                  ),
-                ),
-              ),
-              title: Text(
-                l10n.signOut,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Row(
-                children: [
-                  Icon(
-                    providerIcon,
-                    size: 14,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      '$providerLabel • ${user?.email ?? "User"}',
-                      style: const TextStyle(fontSize: 12),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              onTap: () async {
-                final l10n = AppLocalizations.of(context)!;
-                // Use the root navigator directly — Navigator.of(context) inside a
-                // bottom sheet can resolve to the sheet's sub-tree navigator and
-                // silently fail to clear routes on the MaterialApp navigator.
-                final rootNav = navigatorKey.currentState!;
-                final messenger = ScaffoldMessenger.of(context);
-
-                // Show loading dialog on the root navigator so popUntil can
-                // dismiss it together with the settings sheet in one shot.
-                rootNav.push(
-                  DialogRoute(
-                    context: rootNav.overlay!.context,
-                    barrierDismissible: false,
-                    builder: (_) => Center(
-                      child: Card(
-                        margin: const EdgeInsets.all(32),
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const CircularProgressIndicator(),
-                              const SizedBox(height: 16),
-                              Text(
-                                l10n.signingOutSafely,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
+                  // Show loading dialog on the root navigator so popUntil can
+                  // dismiss it together with the settings sheet in one shot.
+                  rootNav.push(
+                    DialogRoute(
+                      context: rootNav.overlay!.context,
+                      barrierDismissible: false,
+                      builder: (_) => Center(
+                        child: Card(
+                          margin: const EdgeInsets.all(32),
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const CircularProgressIndicator(),
+                                const SizedBox(height: 16),
+                                Text(
+                                  l10n.signingOutSafely,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                l10n.backingUpData,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey,
+                                const SizedBox(height: 4),
+                                Text(
+                                  l10n.backingUpData,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                );
+                  );
 
-                try {
-                  await AuthService.instance.signOut(
-                    onBeforeFinalSignOut: () async {
-                      // Clear every modal route (dialog + sheet) from the root
-                      // navigator so LoginScreen is immediately visible when the
-                      // StreamBuilder switches after _auth.signOut() fires.
-                      rootNav.popUntil((route) => route.isFirst);
-                    },
-                  );
-                } catch (e) {
-                  if (rootNav.canPop()) rootNav.pop();
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(l10n.signOutFailedSnack(e.toString())),
-                    ),
-                  );
-                }
-              },
-            ),
-          ],
+                  try {
+                    await AuthService.instance.signOut(
+                      onBeforeFinalSignOut: () async {
+                        // Clear every modal route (dialog + sheet) from the root
+                        // navigator so LoginScreen is immediately visible when the
+                        // StreamBuilder switches after _auth.signOut() fires.
+                        rootNav.popUntil((route) => route.isFirst);
+                      },
+                    );
+                  } catch (e) {
+                    if (rootNav.canPop()) rootNav.pop();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(l10n.signOutFailedSnack(e.toString())),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

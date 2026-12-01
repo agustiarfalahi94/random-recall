@@ -5,6 +5,11 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- **The ad banner no longer sits on top of the settings sheet's Sign out row.** The settings menu is a modal bottom sheet, and a modal sheet only strips the *top* padding from `MediaQuery` — so its content ran to the bottom edge of the screen while the persistent banner (drawn above the whole app) covered the last ~50 dp, which is exactly where Sign out sits. The sheet now consumes the same bottom padding every other page does, so the banner gets its own strip below the content.
+
 ## [0.14.4] — 2026-11-25
 
 ### Fixed

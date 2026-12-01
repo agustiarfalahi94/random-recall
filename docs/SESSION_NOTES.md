@@ -588,3 +588,13 @@ App signing key certificate, all of them). Register every certificate the Consol
 blocks were rewritten to be user-facing and keyword-aware; the paste-ready message for Tama —
 three text blocks plus the "Manage store presence" ask — is `store/TAMA-MESSAGE-0.14.4.md`, generated
 from `store/PLAY_STORE_LISTING.md` and `store/RELEASE_NOTES.md`.
+
+## 19. Ad banner covered the settings sheet (2026-12-01) — P0
+
+**Symptom.** Opening Settings, the banner sat on top of the Sign out row instead of in its own strip.
+
+**Why.** The banner is not per-page: `_AdBannerWrapper` in `main.dart` wraps the whole app in a `Stack` whose second child is the `AdWidget`, positioned `bottom: viewPadding.bottom`. Everything inside the `Navigator` — pages *and* modal routes — therefore draws underneath it. The wrapper's half of the contract is that it adds the banner height to `MediaQuery.padding.bottom`, so a page that consumes that padding leaves the strip free. Scaffold does not inset its body (see the SDK doc comment on `Scaffold`), which is why every page in this app wraps its content in `SafeArea`.
+
+Settings is `_SettingsSheet` (`lib/screens/home/home_screen.dart`), opened with `showModalBottomSheet(isScrollControlled: true)`. `ModalBottomSheetRoute` applies `MediaQuery.removePadding(removeTop: true)` only — the bottom padding reaches the sheet intact, but the sheet's `SingleChildScrollView` never consumed it, so its content ran to the screen edge.
+
+**Fix.** Wrap the sheet's scroll view in `SafeArea(top: false)`. Nothing else changes: the padding is already inflated by the banner, so the content stops exactly at the banner's top edge, and it collapses to the normal nav-bar inset when the banner is not visible. Any other bottom sheet added later needs the same one line — a sheet that ends in a button will always lose it to the banner otherwise.
