@@ -145,9 +145,10 @@ class _NotificationQuestionScreenState extends State<NotificationQuestionScreen>
         _isLoading = false;
       });
       _startTimer();
-      if (!widget.isPractice) {
-        AnalyticsService.instance.trackNotificationTapped().ignore();
-      }
+      // `notification_tapped` is logged where the tap arrives
+      // (NotificationService), because only there is the notification ID — and
+      // with it the intended fire time — available for the delay measurement.
+      // Logging it here as well would double-count every organic reminder.
     } catch (e) {
       setState(() => _isLoading = false);
     }

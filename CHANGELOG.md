@@ -5,6 +5,20 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Reminder delivery telemetry — the missing half of the retention loop.** Reminders are how the app brings people back, but the only signal was `notification_tapped`, which says nothing about whether the reminder *arrived*. Three Analytics events now describe the pipeline end to end, each carrying a coarse `oem_family` (`xiaomi`, `samsung`, `oppo`, …) so a drop can be attributed to a vendor's battery manager rather than guessed at:
+  - `reminder_scheduled` — one per slot queued, with `scheduled_at`, `scheduled_hour_of_day`, `scheduled_day_of_week`, `minutes_from_now`, `slot_index` and `exact_scheduling` (whether the OS accepted an exact alarm or fell back to inexact).
+  - `reminder_shown` — reported on the next launch for slots whose time has passed, with `scheduled_at`, `delay_seconds` and `still_in_tray`. Android has no delivery callback, so this is an observation: the delay is an upper bound, and a missing tray entry (MIUI/HyperOS) is reported as `still_in_tray: 0` rather than being treated as a failure.
+  - `notification_tapped` now records `oem_family`, `question_id` and `delay_seconds` (scheduled → tap), and is logged once, where the tap actually arrives. It used to be logged by the answer screen, which miscounted reminders from builds or reschedules with no mirror entry.
+- `question_answered` carries `oem_family`, so answers that came from a notification can be compared across vendors.
+
+### Changed
+- **The schedule mirror now records when a reminder was reported.** Delivered entries get a `shown_at` stamp so the startup pass cannot log the same reminder twice, and a tapped reminder is stamped immediately instead of also being counted as shown later. Delivery reporting is capped at 25 events per launch so a backlog cannot flood Analytics on cold start.
+
+---
+
 ## [0.14.4] — 2026-11-25
 
 ### Fixed

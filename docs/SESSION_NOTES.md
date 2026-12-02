@@ -588,3 +588,62 @@ App signing key certificate, all of them). Register every certificate the Consol
 blocks were rewritten to be user-facing and keyword-aware; the paste-ready message for Tama —
 three text blocks plus the "Manage store presence" ask — is `store/TAMA-MESSAGE-0.14.4.md`, generated
 from `store/PLAY_STORE_LISTING.md` and `store/RELEASE_NOTES.md`.
+
+## 20. Reminder delivery telemetry (2026-12-02)
+
+*Numbered from `develop` as it stands today; PR #56 (Crashlytics receipt verification) also adds a
+section, so the numbers may interleave when they land.*
+
+**Why.** Reminders are the only reason a lapsed user comes back, and the only reminder signal was
+`notification_tapped` — an *engagement* event that says nothing about whether the notification ever
+arrived. Without the delivery half, a fall in taps is indistinguishable from a fall in sends, and
+every OEM battery-manager bug gets diagnosed by anecdote. This session added the "asked for" and
+"actually fired" halves and tags all of it with the device vendor.
+
+**What is now logged** (all in `AnalyticsService`, all carrying `oem_family`):
+
+| Event | When | Key parameters |
+|---|---|---|
+| `reminder_scheduled` | once per slot, right after `zonedSchedule()` returns | `scheduled_at` (ISO 8601 local), `scheduled_hour_of_day`, `scheduled_day_of_week`, `minutes_from_now`, `slot_index`, `exact_scheduling` |
+| `reminder_shown` | on the next launch, for slots whose time has passed and that were not already reported | `scheduled_at`, `delay_seconds`, `still_in_tray`, `observed_hour_of_day` |
+| `notification_tapped` | where the tap arrives (`_onNotificationTapped`, `handleNotificationLaunch`) | `oem_family`, `question_id`, `delay_seconds` (scheduled → tap; `-1` when no mirror entry) |
+| `question_answered` | unchanged, now also tagged | `oem_family` added alongside `from_notification` |
+
+**Design decisions worth keeping.**
+
+- **No delivery callback exists.** `flutter_local_notifications` gives no "it fired" signal, so
+  `reminder_shown` is an *observation* pass (`NotificationService.logDeliveredReminders`, called from
+  `main.dart` after `cleanStaleMirrorEntries()` and before `handleNotificationLaunch()`). An entry
+  counts as delivered if the OS still holds the ID in the tray, or — on MIUI/HyperOS where
+  `getActiveNotifications()` always reads back empty — if it fired within the last 24 h. `delay_seconds`
+  is therefore an upper bound on lateness, not a stopwatch; treat a uniformly large value as
+  "observed late in the day", and read the tray-vs-clock split from `still_in_tray`.
+- **`still_in_tray: 0` is not a failure.** It means only "we inferred the fire from the clock". A real
+  non-delivery shows up as a scheduled slot with no `reminder_shown` *and* no tap — which is exactly
+  why `reminder_scheduled` is logged per slot rather than aggregated.
+- **`oem_family` is a coarse family, not `Build.MANUFACTURER`.** Raw strings are high-cardinality and
+  inconsistent (`Redmi`/`POCO` are Xiaomi, `realme`/`OnePlus` are OPPO). `oemFamilyFor` collapses them
+  onto eleven families plus `other`/`unknown` (`lib/core/notifications/reminder_telemetry.dart`), and
+  it is also set once as a user property so later reports can segment without re-reading the device.
+- **Tap logging moved out of the answer screen.** `NotificationQuestionScreen` used to call
+  `trackNotificationTapped()` after loading the question; that point has no notification ID, so no
+  intended fire time, and it also fired for reminders with no mirror entry. The event is now logged
+  where the response arrives (background tap and cold-start launch), the tap path stamps `shown_at` so
+  the startup pass will not count the same reminder twice, and the screen keeps only a comment
+  explaining why it no longer logs there. Test notifications still log nothing.
+- **`shown_at` lives in the existing `notif_schedule_mirror` JSON.** No new storage, no schema
+  migration; `cleanStaleMirrorEntries` and the preserved-delivered path already rewrite that list, so
+  the stamp travels with the entry.
+- **Capped at 25 reported deliveries per launch**, so a long absence cannot burst a hundred Analytics
+  events during cold start. The remainder are reported on following launches.
+
+**Verification.** `flutter analyze` clean, `dart format` clean, `flutter test` **113/113** (8 new tests
+in `test/core/notifications/reminder_telemetry_test.dart` cover the OEM mapping, sub-brands, unknown/
+missing manufactures, and the delay clamp/cap). **Not verified on a device** — the events are wired but
+no build was installed in this session, so end-to-end delivery in the Firebase console is unconfirmed
+and needs a release build plus DebugView.
+
+**Known gap.** `EnhancedMeasurement`/session context aside, GA4 keeps custom event parameters only when
+registered; `scheduled_at` is a free-string parameter, fine for BigQuery exports, but the GA4 UI shows
+it as a dimension only after registration. If the intent is to *chart* exact fire times in the console,
+register `scheduled_hour_of_day`/`scheduled_day_of_week` and use those.

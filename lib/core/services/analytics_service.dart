@@ -2,11 +2,30 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 
+import '../notifications/reminder_telemetry.dart';
+
 class AnalyticsService {
   AnalyticsService._();
   static final AnalyticsService instance = AnalyticsService._();
 
   final FirebaseAnalytics _analytics = FirebaseAnalytics.instance;
+
+  /// Coarse OEM family attached to reminder events, set once at startup from
+  /// [detectOemFamily]. Reminders are the app's only retention loop, and OEM
+  /// battery managers are the usual reason they stop arriving — without this
+  /// tag a drop in `reminder_shown` cannot be attributed to a vendor.
+  String oemFamily = kUnknownOemFamily;
+
+  /// Records the OEM family for this install and as a user property, so later
+  /// reports can segment without re-reading the device.
+  Future<void> setOemFamily(String family) async {
+    oemFamily = family;
+    try {
+      await _analytics.setUserProperty(name: 'oem_family', value: family);
+    } catch (e) {
+      debugPrint('AnalyticsService.setOemFamily error: $e');
+    }
+  }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -83,6 +102,7 @@ class AnalyticsService {
           'time_to_answer_seconds': timeToAnswerSeconds,
           'hour_of_day': _hourOfDay(),
           'day_of_week': _dayOfWeek(),
+          'oem_family': oemFamily,
         },
       );
     } catch (e) {
@@ -101,14 +121,91 @@ class AnalyticsService {
     }
   }
 
-  Future<void> trackNotificationTapped() async {
+  /// An organic reminder was opened.
+  ///
+  /// [scheduledAt] is the intended fire time from the schedule mirror, so
+  /// `delay_seconds` measures how late the reminder reached the user (0 when
+  /// unknown, e.g. a notification from an older build with no mirror entry).
+  Future<void> trackNotificationTapped({
+    DateTime? scheduledAt,
+    int? questionId,
+  }) async {
     try {
       await _analytics.logEvent(
         name: 'notification_tapped',
-        parameters: {'hour_of_day': _hourOfDay(), 'day_of_week': _dayOfWeek()},
+        parameters: {
+          'hour_of_day': _hourOfDay(),
+          'day_of_week': _dayOfWeek(),
+          'oem_family': oemFamily,
+          'question_id': questionId ?? -1,
+          'delay_seconds': scheduledAt == null
+              ? -1
+              : reminderDelaySeconds(scheduledAt, DateTime.now()),
+        },
       );
     } catch (e) {
       debugPrint('AnalyticsService.trackNotificationTapped error: $e');
+    }
+  }
+
+  /// One reminder was handed to the OS with a known intended fire time.
+  ///
+  /// Logged per slot at schedule time, because a reschedule replaces the whole
+  /// queue: the count of these events is what `reminder_shown` is a ratio of.
+  Future<void> trackReminderScheduled({
+    required DateTime scheduledAt,
+    required int slotIndex,
+    required bool exactScheduling,
+  }) async {
+    try {
+      final minutesFromNow = scheduledAt
+          .difference(DateTime.now())
+          .inMinutes
+          .clamp(-1, 60 * 24 * 9);
+      await _analytics.logEvent(
+        name: 'reminder_scheduled',
+        parameters: {
+          'oem_family': oemFamily,
+          'scheduled_at': scheduledAt.toIso8601String(),
+          'scheduled_hour_of_day': scheduledAt.hour,
+          'scheduled_day_of_week': scheduledAt.weekday,
+          'minutes_from_now': minutesFromNow,
+          'slot_index': slotIndex,
+          'exact_scheduling': exactScheduling ? 1 : 0,
+        },
+      );
+    } catch (e) {
+      debugPrint('AnalyticsService.trackReminderScheduled error: $e');
+    }
+  }
+
+  /// A reminder that was scheduled earlier is now known to have fired.
+  ///
+  /// The OS gives no delivery callback, so "shown" is observed after the fact:
+  /// [stillInTray] true means the notification is in the tray right now (stock
+  /// Android), false means only the clock and the schedule mirror say it fired
+  /// (MIUI/HyperOS, where the tray reads back empty). Either way [delaySeconds]
+  /// is an upper bound on delivery lag, computed by the caller.
+  Future<void> trackReminderShown({
+    required DateTime scheduledAt,
+    required DateTime observedAt,
+    required bool stillInTray,
+  }) async {
+    try {
+      await _analytics.logEvent(
+        name: 'reminder_shown',
+        parameters: {
+          'oem_family': oemFamily,
+          'scheduled_at': scheduledAt.toIso8601String(),
+          'scheduled_hour_of_day': scheduledAt.hour,
+          'scheduled_day_of_week': scheduledAt.weekday,
+          'delay_seconds': reminderDelaySeconds(scheduledAt, observedAt),
+          'still_in_tray': stillInTray ? 1 : 0,
+          'observed_hour_of_day': observedAt.hour,
+        },
+      );
+    } catch (e) {
+      debugPrint('AnalyticsService.trackReminderShown error: $e');
     }
   }
 
