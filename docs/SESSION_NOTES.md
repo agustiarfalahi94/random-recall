@@ -588,3 +588,53 @@ App signing key certificate, all of them). Register every certificate the Consol
 blocks were rewritten to be user-facing and keyword-aware; the paste-ready message for Tama —
 three text blocks plus the "Manage store presence" ask — is `store/TAMA-MESSAGE-0.14.4.md`, generated
 from `store/PLAY_STORE_LISTING.md` and `store/RELEASE_NOTES.md`.
+
+## 19. Crashlytics release-build receipt probe (2026-12-02)
+
+*Numbered from `develop` as it stands today; PRs #53–#55 add sections of their own, so the numbers
+may interleave when they land.*
+
+**Why.** The Crashlytics stack was upgraded (`firebase_crashlytics` 5.2.7 → Crashlytics 20.1.0) and
+`lib/main.dart` only enables collection outside debug (`setCrashlyticsCollectionEnabled(!kDebugMode)`).
+The `sign_in_failed` non-fatal added on the telemetry branch is only worth anything if a *release*
+build actually reaches the backend, so this was tested rather than assumed.
+
+**Method.** A temporary probe in `lib/main.dart`, deliberately never committed: a release-only
+`FirebaseCrashlytics.instance.recordError(...)` carrying marker `crashlytics_receipt_probe_20261202`
+and reason `crashlytics_receipt_probe`. Then `flutter build apk --release` (66 MB), `adb install -r` on
+the ADVAN XTab (`model:8004`, Android 13 / SDK 33, arm64-v8a). The local release key from
+`android/key.properties` signed it, so the update went in place and kept app data. The probe was
+reverted with `git checkout -- lib/main.dart`; no probe code exists in any commit.
+
+**What the release build showed.**
+
+- Crashlytics 20.1.0 initialised, settings reporting `collect_reports: true` and
+  `collect_logged_exceptions: true`.
+- logcat: `I flutter : CRASHLYTICS_PROBE: non-fatal recorded`.
+- The SDK's transport POSTed to
+  `https://crashlyticsreports-pa.googleapis.com/v1/firelog/legacy/batchlog` → **HTTP 200**; a second
+  request to `firebaselogging-pa.googleapis.com` also returned 200.
+
+**What that proves, and what it does not.** A 200 means Google accepted the upload: the release
+build's Crashlytics path (init → recording → transport → authenticated endpoint) is live, and a
+non-fatal from a release install is no longer a guess. It is *not* proof that the issue is visible in
+the console — grouping and display are server-side and can lag (up to ~24 h for a first signature).
+Reading the console needs the user's Google session, so that check is theirs; when it is read, the
+issue must be matched on the marker in the stack rather than the title (a bare `Exception` groups as
+`Non-fatal Exception`), on version `0.14.4 (57)`, on device `ADVAN_XTAB`, first seen ~10:51–10:55.
+
+**Device caveat — microG, not stock GMS.** The XTab runs ReVanced microG
+(`app.revanced.android.gms`; GmsAuthenticator reports "This android application is not registered to
+use OAuth2.0"). The result therefore covers Crashlytics only and says nothing about App Check /
+Play Integrity, which are only exercised on a stock Play-services device.
+
+**Clean-up.** The probe APK was replaced by a probe-free release build from `478cd2e` — rebuilt,
+`adb install -r`, marker scanned as 0 occurrences inside `lib/arm64-v8a/libapp.so`, and
+`firstInstallTime` unchanged so the data survived — then the app was force-stopped. Leaving a probe
+build installed would have written a fake non-fatal on every launch and polluted the issue list.
+
+**How to repeat.** Add the probe, `flutter build apk --release`, `adb install -r`, watch
+`adb logcat | grep -i crashlytics`, then revert the probe *before* committing and rebuild. Confirm the
+shipped binary is clean with
+`unzip -p build/app/outputs/flutter-apk/app-release.apk lib/arm64-v8a/libapp.so | strings | grep -c crashlytics_receipt_probe`
+(expect `0`), and finish with `adb shell am force-stop com.inkpebble.randomrecall`.
