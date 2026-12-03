@@ -6,6 +6,8 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 ---
 
 ## [Unreleased]
+
+## [1.1.1] — 2026-12-03
 ### Added
 - **Reminder delivery telemetry — the missing half of the retention loop.** Reminders are how the app brings people back, but the only signal was `notification_tapped`, which says nothing about whether the reminder *arrived*. Three Analytics events now describe the pipeline end to end, each carrying a coarse `oem_family` (`xiaomi`, `samsung`, `oppo`, …) so a drop can be attributed to a vendor's battery manager rather than guessed at:
   - `reminder_scheduled` — one per slot queued, with `scheduled_at`, `scheduled_hour_of_day`, `scheduled_day_of_week`, `minutes_from_now`, `slot_index` and `exact_scheduling` (whether the OS accepted an exact alarm or fell back to inexact).
