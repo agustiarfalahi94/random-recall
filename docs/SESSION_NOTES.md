@@ -889,3 +889,61 @@ which is the gate behaving correctly — the job only appears when it is asked f
 **Still unobserved:** the manual `workflow_dispatch` button (GitHub only offers it once this workflow
 is on `main`) and the real tag path with `git tag -d` + the release jobs.
 
+## 24. Scheduler determinism tests + the DST window bug (2026-12-03)
+
+Sections 19–23a cover the same day's work and were merged just before this one (PRs #53–#58),
+so this section is §24 rather than the §22 it was written as.
+
+**What was added.** `test/core/notifications/notification_scheduler_determinism_test.dart` — 14 tests
+over `NotificationScheduler.computeSlots` and the two helpers in
+`lib/core/notifications/schedule_mode.dart`, all pure (no channel, no DB):
+
+- **Spring forward** (`America/New_York`, Sunday 2026-03-08, 1→4 window): every slot inside
+  01:00–03:59, at four slots for the day, for several jitter seeds.
+- **Fall back** (Sunday 2026-11-01, 0→3 window): slots inside 00:00–02:59, strictly increasing
+  instants, and no two alarms sharing one instant even though 01:xx happens twice.
+- **Timezone change**: one absolute instant (`2026-04-06T01:00Z`, Monday 08:00 in Jakarta and
+  Sunday 21:00 in New York) computed in both zones — the window is re-anchored to the new local
+  wall clock and no slot from the old zone is in the past. One question ID is used so the
+  question-ID-seeded jitter is identical in both zones; with a multi-question pool the picks (and
+  therefore the minutes) legitimately differ, which made the naive "same clock time" assertion fail.
+- **Hour-window edges**: `startHour == endHour` emits nothing, no slot at/before the start hour or
+  at/after the end hour across seeds, overnight 23→2 keeps its wall-clock bounds, and slots sit on
+  a whole minute.
+- **Inexact fallback**: `chooseScheduleMode()` maps `canScheduleExact` to exact/inexact, and
+  `isSlotStillSchedulable()` is strict at its two-minute buffer (two minutes exactly → false).
+
+**The bug the tests found.** `computeSlots` spaced slots across the *wall-clock* length of the
+window (`(end - start) * 60`) but built the slot from `windowStart.add(Duration(minutes: …))`, which
+adds real time. On a spring-forward day a 1→4 window is 120 real minutes, not 180, so the fourth
+slot landed at 04:14; the existing "pull it back" correction (`subtract(jitter + 1)`) only moves a
+slot by at most 59 minutes and could not rescue a 14-minute overshoot at all — and when it did fire,
+nothing re-checked the *start* edge, which is why a 9→9 window produced 08:59.
+
+**The fix** (same commit, `notification_scheduler.dart`):
+
+```dart
+final windowStart = tz.TZDateTime(tz.local, y, m, d, effectiveStart);
+var windowEnd = tz.TZDateTime(tz.local, y, m, d, effectiveEnd);   // +1 day when overnight
+final totalMinutes = windowEnd.difference(windowStart).inMinutes; // real minutes, DST included
+if (totalMinutes <= 0) continue;                                  // degenerate window → no slots
+...
+if (slotTime.isBefore(windowStart) || !slotTime.isBefore(windowEnd)) continue;
+```
+
+Also wired in `notification_service.dart`: `_scheduleOneTimeNotification` now calls
+`chooseScheduleMode(canScheduleExact: …)` instead of the inline ternary, so the helper the tests
+assert is the code that actually runs.
+
+**Regression proof.** Temporarily reverting only `notification_scheduler.dart`
+(`git stash push -- lib/core/notifications/notification_scheduler.dart`) and rerunning the new file
+fails exactly two tests: `slot 2026-03-08 04:14:00.000-0400 fell outside the 01:00–04:00 window
+(whole day: [01:03, 01:50, 03:38, 04:14])` and `a start == end window schedules nothing` (2 slots
+instead of none). With the fix: 14/14, whole suite 119/119.
+
+**Gotcha for the next person.** `targetDate = now.add(Duration(days: dayOffset))` is still *absolute*
+time, so across a DST change the local wall clock of successive days drifts by an hour. It does not
+affect the window (both edges are rebuilt from `targetDate`'s y/m/d), but a schedule run at 08:30 the
+day before a fall-back can place "tomorrow" at 07:30 local. Not fixed here — changing it means
+deciding whether `daysToSchedule` counts local midnights or 24-hour periods, which needs its own
+tests.

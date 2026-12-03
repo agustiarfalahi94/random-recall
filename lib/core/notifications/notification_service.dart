@@ -16,6 +16,7 @@ import '../../models/question.dart';
 import '../services/analytics_service.dart';
 import '../streak/streak_service.dart';
 import 'notification_scheduler.dart';
+import 'schedule_mode.dart';
 
 class NotificationService {
   NotificationService._internal();
@@ -935,9 +936,7 @@ class NotificationService {
 
     try {
       await scheduleWith(
-        canScheduleExact
-            ? AndroidScheduleMode.exactAllowWhileIdle
-            : AndroidScheduleMode.inexactAllowWhileIdle,
+        chooseScheduleMode(canScheduleExact: canScheduleExact),
       );
     } catch (e) {
       debugPrint(
