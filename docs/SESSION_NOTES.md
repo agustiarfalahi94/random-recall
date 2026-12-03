@@ -1010,7 +1010,7 @@ No `lib/` or `test/` file touched in §25's docs work; only `pubspec.yaml` moved
    tests, DST window + calendar-day fixes, settings-sheet banner fix, release-asset rename) was
    under `[Unreleased]`, so the release PR would have had to re-sort 30 bullets at the last moment.
    The heading was inserted above the existing bullets and nothing else moved, so preflight still
-   reads the `1.1.1` store block (306 / 353 characters) and all five checks pass on the bumped tree.
+   reads the `1.1.1` store block (324 / 339 characters) and all five checks pass on the bumped tree.
 7. **`store/TAMA-MESSAGE-1.1.1.md` is the paste-ready hand-off for the upload.** Same two-language
    shape as `TAMA-MESSAGE-0.14.4.md`, but this one is a real upload: the AAB is the
    `RandomRecall-v1.1.1.aab` asset on the `v1.1.1` GitHub Release, so the store build is the commit
@@ -1018,3 +1018,12 @@ No `lib/` or `test/` file touched in §25's docs work; only `pubspec.yaml` moved
    `store/RELEASE_NOTES.md` and were checked mechanically (each block appears exactly twice — once
    per language version — in the message). The listing text is flagged "check only" because it has
    not changed since 0.14.4; only the release notes and the upload steps are new work for Tama.
+
+8. **The 1.1.1 "What's new" copy was rewritten to say only what `CHANGELOG.md` documents.** The first
+   draft claimed a reminder could "land an hour early" and blamed "flying to another time zone";
+   neither is in the changelog. §24 documents a slot landing *outside the chosen hours* (04:14 in a
+   1→4 window, 08:59 in a 9→9 window); §24a documents a skipped or repeated **day** (Mar 8 never
+   scheduled, Nov 7 dropped, Nov 1 twice). The timezone switch is covered by a test asserting the
+   window re-anchors — a guarantee, not a fixed bug. Sign-in changed from "sturdier" to "clearer",
+   because the change is failure *reporting*, not reliability. Blocks are now 324 (en) / 339 (id)
+   characters; every literal that quoted 306 / 353 was regenerated from the block itself.

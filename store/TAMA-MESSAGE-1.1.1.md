@@ -13,7 +13,7 @@ WhatsApp or email as one message. The Indonesian version goes first (Tama's lang
 The listing blocks are copied from `store/PLAY_STORE_LISTING.md` and the two "What's new"
 blocks from `store/RELEASE_NOTES.md`, so the message and the repo cannot disagree. Character
 counts (Play limits in brackets): short description 78 (80), full description 2232 / 2382 (4000),
-"what's new" 306 / 353 (500).
+"what's new" 324 / 339 (500).
 
 ---
 
@@ -37,21 +37,21 @@ Jangan ubah signing key — pakai key yang sama seperti 0.14.4.
 =====================================================================
 2) RELEASE NOTES ("What's new") untuk 1.1.1 (58)
 Di halaman rilis yang sama, kolom "Release notes", isi untuk en-US dan id-ID.
-Batasan Play: 500 karakter per bahasa. Teks di bawah 306 dan 353 karakter.
+Batasan Play: 500 karakter per bahasa. Teks di bawah 324 dan 339 karakter.
 =====================================================================
 English (en-US):
 Reminders now appear on the day you picked, even when the clocks change. Around a daylight-saving
-switch or after flying to another time zone, a reminder could land an hour early or skip a day —
-that is fixed.
+switch, a reminder could land outside the hours you chose, or a day of the week could be
+skipped or repeated — that is fixed.
 
-Google sign-in is sturdier too: if it fails, the app now says why instead of stopping silently.
+Google sign-in is clearer too: if it fails, the app now tells you why instead of stopping silently.
 
 Bahasa Indonesia (id-ID):
 Pengingat kini muncul di hari yang kamu pilih, bahkan saat jam berubah. Saat pergantian waktu
-musim panas atau setelah terbang ke zona waktu lain, pengingat bisa muncul satu jam lebih awal
-atau melewati satu hari — itu sudah diperbaiki.
+musim panas, pengingat bisa muncul di luar jam yang kamu pilih, atau satu hari bisa terlewat
+atau dobel — itu sudah diperbaiki.
 
-Masuk dengan Google juga lebih andal: kalau gagal, aplikasi kini menjelaskan penyebabnya, tidak
+Masuk dengan Google juga lebih jelas: kalau gagal, aplikasi kini memberi tahu penyebabnya, tidak
 berhenti diam-diam.
 
 =====================================================================
@@ -195,21 +195,21 @@ Don't touch the signing key — use the same one as 0.14.4.
 =====================================================================
 2) RELEASE NOTES ("What's new") for 1.1.1 (58)
 Same release page, "Release notes" field, for en-US and id-ID.
-Play's limit: 500 characters per language. These are 306 and 353.
+Play's limit: 500 characters per language. These are 324 and 339.
 =====================================================================
 English (en-US):
 Reminders now appear on the day you picked, even when the clocks change. Around a daylight-saving
-switch or after flying to another time zone, a reminder could land an hour early or skip a day —
-that is fixed.
+switch, a reminder could land outside the hours you chose, or a day of the week could be
+skipped or repeated — that is fixed.
 
-Google sign-in is sturdier too: if it fails, the app now says why instead of stopping silently.
+Google sign-in is clearer too: if it fails, the app now tells you why instead of stopping silently.
 
 Bahasa Indonesia (id-ID):
 Pengingat kini muncul di hari yang kamu pilih, bahkan saat jam berubah. Saat pergantian waktu
-musim panas atau setelah terbang ke zona waktu lain, pengingat bisa muncul satu jam lebih awal
-atau melewati satu hari — itu sudah diperbaiki.
+musim panas, pengingat bisa muncul di luar jam yang kamu pilih, atau satu hari bisa terlewat
+atau dobel — itu sudah diperbaiki.
 
-Masuk dengan Google juga lebih andal: kalau gagal, aplikasi kini menjelaskan penyebabnya, tidak
+Masuk dengan Google juga lebih jelas: kalau gagal, aplikasi kini memberi tahu penyebabnya, tidak
 berhenti diam-diam.
 
 =====================================================================

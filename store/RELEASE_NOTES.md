@@ -18,20 +18,20 @@ names, no test counts, no build jargon.
 
 ```
 Reminders now appear on the day you picked, even when the clocks change. Around a daylight-saving
-switch or after flying to another time zone, a reminder could land an hour early or skip a day —
-that is fixed.
+switch, a reminder could land outside the hours you chose, or a day of the week could be
+skipped or repeated — that is fixed.
 
-Google sign-in is sturdier too: if it fails, the app now says why instead of stopping silently.
+Google sign-in is clearer too: if it fails, the app now tells you why instead of stopping silently.
 ```
 
 **id-ID**
 
 ```
 Pengingat kini muncul di hari yang kamu pilih, bahkan saat jam berubah. Saat pergantian waktu
-musim panas atau setelah terbang ke zona waktu lain, pengingat bisa muncul satu jam lebih awal
-atau melewati satu hari — itu sudah diperbaiki.
+musim panas, pengingat bisa muncul di luar jam yang kamu pilih, atau satu hari bisa terlewat
+atau dobel — itu sudah diperbaiki.
 
-Masuk dengan Google juga lebih andal: kalau gagal, aplikasi kini menjelaskan penyebabnya, tidak
+Masuk dengan Google juga lebih jelas: kalau gagal, aplikasi kini memberi tahu penyebabnya, tidak
 berhenti diam-diam.
 ```
 
