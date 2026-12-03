@@ -13,6 +13,10 @@ This GitHub Actions workflow automates testing and building for Random Recall. *
 1. **Code Analysis** 
    - Runs Dart analyzer (catches bugs & issues)
    - Checks code formatting (consistent style)
+   - Checks en/id ARB parity — `tools/check_arb_parity.py` fails the build when
+     `app_id.arb` is missing a key, drops a placeholder, or the two files carry
+     different ICU arguments (a missing key otherwise degrades silently to
+     English at runtime)
    - Status: ✓ ACTIVE
 
 2. **Automated Testing**
@@ -33,7 +37,15 @@ This GitHub Actions workflow automates testing and building for Random Recall. *
    - 90-day retention
    - Status: ✓ ACTIVE
 
-5. **Play Store Deployment**
+5. **Release Preflight** (tag builds only)
+   - Runs `tools/preflight.py` against the built AAB: versionCode unused, the
+     three signing certificates + `serverClientId` present, every 64-bit `.so`
+     aligned to 16 KB, store copy inside Play's limits
+   - A failing check blocks `Create GitHub Release`, so a bad tag never becomes
+     a download
+   - Status: ✓ ACTIVE
+
+6. **Play Store Deployment**
    - **Status: DISABLED (not needed yet)**
    - Ready to activate when app launches
    - See "Future Setup" section below
@@ -124,7 +136,16 @@ publishes APKs on GitHub publishes **release APKs signed with their release keys
 The GitHub Release now attaches a **release APK** (`RandomRecall-vX.Y.Z.apk`) signed
 with the release keystore (fingerprint `D3:A4:...` above — already registered), so the
 downloaded app passes Google Sign-In exactly like a Play Store build. The debug APK is
-attached as `RandomRecall-vX.Y.Z-debug.apk` for internal testing only.
+built for the compile check only and is **not** attached to releases — debug builds are
+made locally for device testing (see `AGENTS.md`).
+
+**Asset naming — fixed 2026-12-03.** The release job used to pass
+`"app-release.apk#RandomRecall-$TAG_NAME.apk"`, which is `gh`'s *display label*
+syntax, not a rename: the release page showed `RandomRecall-vX.Y.Z.apk` while the
+downloaded file was still `app-release.apk` (and the AAB likewise). The job now renames
+the files on disk (`mv`) before `gh release create`, so the asset name, the download
+name and the name in this document agree. `--verify-tag` was added at the same time so
+a release can never be created against a tag that does not exist.
 
 **One-time secret setup** (the workflow fails the build if these are missing — a
 debug-signed "release" APK would silently break login for downloaders):
@@ -147,6 +168,32 @@ Verify with `gh secret list`. The workflow decodes them to `android/key.properti
 Also note: the v7 plugin requires `serverClientId` passed to `GoogleSignIn.initialize()` — it no longer reads it from google-services.json. Handled in `AuthService._ensureGoogleInitialized()` (v0.13.17). Accounts that collide with an existing email/password account are resolved by a password prompt that **links** the Google credential (`AccountExistsException` flow, v0.13.17).
 
 ---
+
+## Release Preflight in CI (2026-12-03)
+
+`tools/preflight.py` was a checklist you had to remember before pushing a `v*` tag.
+Every item it checks has already cost this project a release cycle: a reused
+`versionCode` (Play's duplicate-upload error reads like a permissions problem), a
+missing signing certificate in `google-services.json` (Google Sign-In silently does
+nothing for downloaders), a native library without 16 KB `LOAD` alignment (Play blocks
+the update from February 2027), and store copy past 80 / 4000 / 500 characters.
+
+It now runs as its own `Release Preflight` job on tag builds, after the AAB exists, and
+`Create GitHub Release` depends on it. A bad tag fails the workflow instead of shipping.
+
+**The tag-hiding trick.** preflight compares `pubspec.yaml`'s `versionCode` with the
+newest `v*` tag and complains if the tag for this version already exists — true by
+definition on a tag build. The job therefore runs `git tag -d "$TAG_NAME"` in the
+runner's checkout only, which makes it compare against the *previous* release while the
+real tag stays untouched on GitHub. No network state is changed; `git fetch --tags
+--force` before it keeps the comparison honest.
+
+Local use is unchanged and still recommended before tagging:
+
+```bash
+python3 tools/preflight.py            # uses the newest local release bundle it can find
+python3 tools/preflight.py --aab build/app/outputs/bundle/release/app-release.aab
+```
 
 ## Current Workflow Branches
 

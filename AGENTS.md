@@ -13,7 +13,7 @@
 - Feature/fix work: branch off `develop` → PR into `develop`.
 - Release: branch `release/X.Y.Z` → PR into `main` → merge → annotated tag `vX.Y.Z` → push tag. Then PR the same branch back into `develop` (the merge does not carry over by itself).
 - CI runs on `v*` tags and on PRs only — a plain branch push builds nothing.
-- CI is strict: `flutter analyze` (0 issues required), format check, 105/105 tests, debug APK compile check, and on a `v*` tag a release APK **and** release AAB attached to a GitHub Release (the AAB is the Play upload artifact).
+- CI is strict: `flutter analyze` (0 issues required), format check, en/id ARB parity (`tools/check_arb_parity.py`), the full test suite, debug APK compile check, and on a `v*` tag `tools/preflight.py` as a release gate plus a release APK **and** release AAB attached to a GitHub Release (the AAB is the Play upload artifact).
 
 ## Validation (run before finishing any task)
 

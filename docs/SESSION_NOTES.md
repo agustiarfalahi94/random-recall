@@ -588,3 +588,48 @@ App signing key certificate, all of them). Register every certificate the Consol
 blocks were rewritten to be user-facing and keyword-aware; the paste-ready message for Tama —
 three text blocks plus the "Manage store presence" ask — is `store/TAMA-MESSAGE-0.14.4.md`, generated
 from `store/PLAY_STORE_LISTING.md` and `store/RELEASE_NOTES.md`.
+
+## 21. Release gate in CI, ARB parity, artifact naming (2026-12-03)
+
+**Why.** Three things could only fail late: the pre-tag checklist (`tools/preflight.py`, written in
+PR #54) had to be *remembered*; a missing `app_id.arb` key degraded silently to English; and the
+GitHub Release attached files with the wrong names. All three are now checked by CI or fixed outright.
+
+**1. Preflight runs on tags.** New `Release Preflight` job in `flutter-build.yml`, `needs: [build]`,
+with `Create GitHub Release` depending on it. It decodes `google-services.json` (the certificate check
+needs it), downloads the AAB artifact and runs
+`python3 tools/preflight.py --aab build/app-release.aab`.
+
+The awkward part: preflight compares `pubspec.yaml`'s `versionCode` against the newest `v*` tag and
+fails if that tag already exists — which is always true on a tag build. The job runs
+`git tag -d "$TAG_NAME"` in the runner's clone (after `git fetch --tags --force`) so it compares
+against the *previous* release. Local-only mutation, nothing remote touched. This is why the job is
+tag-only: on a PR the version is legitimately unchanged, so the check would always fail.
+
+**2. ARB parity (`tools/check_arb_parity.py`, runs in the analyze job on every PR).**
+`flutter gen-l10n` never fails on a missing translation, so the drift was invisible. The checker
+reports: keys missing in either direction, placeholder sets that differ per locale, empty strings,
+`TODO` markers, and `@key` metadata that declares placeholders the string does not use (informational:
+this file only annotates keys that take arguments, so bare strings are fine).
+
+Placeholders are found with a brace-depth scan, not a regex: `{count, plural, =0{No questions}}`
+contains prose that a flat `\{\w+` pattern reads as an argument named `No`. First draft did exactly
+that and produced two false positives (`categoryCountTotal`, `questionCountTotal`), plus a second one
+for `day{plural}` where a lookbehind rejected a real placeholder because it followed a letter. The
+depth scan handles both; verified against a deliberately broken copy of `app_id.arb` (missing key +
+changed placeholder → exit 1).
+
+**3. Release assets are renamed now.** `gh release create "file#label"` sets a *display label*; the
+downloaded file kept its original name, so users got `app-release.apk` while the release page and
+`CI_CD_SETUP.md` both said `RandomRecall-vX.Y.Z.apk`. The job now `mv`s the files first. Also dropped
+the stale claim that a debug APK is attached (it is not — debug builds are local).
+
+**Verification.** `python3 tools/check_arb_parity.py` → exit 0, 471 messages in each locale; the
+negative test → exit 1 with the expected failures. `python3 tools/preflight.py` locally: 4/6 PASS, and
+the two failures are the *expected* ones on an already-tagged tree (`versionCode 57`, `tag v0.14.4
+exists`) — exactly what the CI tag-deletion step exists to avoid. Workflow YAML parses and the job
+graph is `analyze → test → build → preflight → release`.
+
+**Not verified.** The preflight job has never run on GitHub — it only executes on a `v*` tag, and no
+tag was cut here. The next release is its first real test; watch the `Release Preflight` job before
+trusting a green release.
