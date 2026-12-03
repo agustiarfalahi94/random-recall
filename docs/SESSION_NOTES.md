@@ -630,6 +630,48 @@ the two failures are the *expected* ones on an already-tagged tree (`versionCode
 exists`) — exactly what the CI tag-deletion step exists to avoid. Workflow YAML parses and the job
 graph is `analyze → test → build → preflight → release`.
 
-**Not verified.** The preflight job has never run on GitHub — it only executes on a `v*` tag, and no
-tag was cut here. The next release is its first real test; watch the `Release Preflight` job before
-trusting a green release.
+**Not verified (as merged in #58).** The preflight job has never run on GitHub — it only executed on a
+`v*` tag, and no tag was cut here.
+
+## 21a. Preflight dry run (2026-12-03, follow-up to §21)
+
+**Why.** §21 shipped a job with no way to run it: `Release Preflight` was tag-gated, so the one part
+of that change nobody had ever observed was the part that can block a release. A wrong artifact
+name, a missing AAB, a `git tag -d` typo or a broken `--aab` path would all surface for the first
+time mid-release.
+
+**How it can run early now.** Two triggers in `flutter-build.yml`:
+
+1. `workflow_dispatch` — Actions → *Flutter Build & Test* → *Run workflow*. GitHub only renders that
+   button for workflows on the **default branch (`main`)**, so it appears after this lands on `main`.
+2. **`pull_request` + `labeled`**, gated on the PR label `preflight-dry-run`. Works on any PR
+   immediately (this one), which is why it exists: the dispatch button alone could not be tested in
+   the PR that adds it.
+
+The `build` job gained a job-level `env.RELEASE_ARTIFACTS` (tag OR dispatch OR the label) and the
+five release-artifact steps now test `env.RELEASE_ARTIFACTS == 'true'` instead of
+`startsWith(github.ref, 'refs/tags/v')`. **`Install release signing keys` stays tag-only** on purpose:
+`build.gradle.kts` already falls back to the debug signing config when `key.properties` is absent, so
+a dry-run AAB builds without the keystore and is debug-signed. Preflight checks `.so` alignment and
+store copy, never the signature — but a dry-run AAB must never be uploaded to Play.
+
+**`tools/preflight.py --dry-run`.** Two of the six checks can only pass on a real tag: *versionCode
+higher than the last release* and *tag `vX.Y.Z` is not already taken*. `Report.add(...,
+tag_dependent=True)` renders those as `INFO` (not counted as failures) when `--dry-run` is set; the
+other four still fail. The CI step picks the mode from `$GITHUB_REF`: `refs/tags/*` → tag mode with
+the tag hidden; anything else → `--dry-run`. Without this, a dispatch on `develop` (version 0.14.4+57
+vs tag `v0.14.4`) would fail immediately, which is a correct *gate* and a useless *smoke test*.
+
+**Verified locally** on the existing `build/app/outputs/flutter-apk/app-release.apk`:
+
+```
+--dry-run  → exit 0   INFO versionCode 57 … / INFO tag v0.14.4 already exists
+                      PASS 4 certificate hashes · PASS serverClientId · PASS 10 libs 16 KB · PASS store copy
+(default)  → exit 1   2 of 6 checks failed — do not tag yet.
+```
+
+and the workflow YAML parses with `on: [push, pull_request, workflow_dispatch]` and jobs
+`analyze → test → build → preflight → release`.
+
+**Still unobserved until the first run:** the dispatch path on `main`, and the tag path itself. The
+PR label path is the one to watch on this PR.

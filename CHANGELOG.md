@@ -973,3 +973,4 @@ The subscription tier is gone. Random Recall now ships as **one full version**: 
 
 ### Changed
 - `CI_CD_SETUP.md` documents the preflight job, the localisation gate, and the tag-hiding trick that lets preflight compare against the previous release on a tag build.
+- **`Release Preflight` can now be exercised without cutting a tag.** It was tag-only, so no run had ever executed it. The workflow also accepts a manual dispatch and the `preflight-dry-run` PR label; both build the release AAB (debug-signed — the signing secrets stay tag-only) and run `tools/preflight.py --dry-run`, which reports the two tag-dependent checks (versionCode bump, re-tag) as INFO while certificates, 16 KB alignment and store copy still fail exactly as on a release. Trigger steps are in `CI_CD_SETUP.md`.

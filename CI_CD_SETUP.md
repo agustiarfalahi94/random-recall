@@ -37,12 +37,14 @@ This GitHub Actions workflow automates testing and building for Random Recall. *
    - 90-day retention
    - Status: ✓ ACTIVE
 
-5. **Release Preflight** (tag builds only)
+5. **Release Preflight** (tag builds gate; dry runs report)
    - Runs `tools/preflight.py` against the built AAB: versionCode unused, the
      three signing certificates + `serverClientId` present, every 64-bit `.so`
      aligned to 16 KB, store copy inside Play's limits
    - A failing check blocks `Create GitHub Release`, so a bad tag never becomes
      a download
+   - Can also be run before a tag: manual dispatch, or the `preflight-dry-run`
+     PR label — see "Running preflight without a tag" below
    - Status: ✓ ACTIVE
 
 6. **Play Store Deployment**
@@ -194,6 +196,33 @@ Local use is unchanged and still recommended before tagging:
 python3 tools/preflight.py            # uses the newest local release bundle it can find
 python3 tools/preflight.py --aab build/app/outputs/bundle/release/app-release.aab
 ```
+
+### Running preflight without a tag (dry run)
+
+The job never ran before its first real tag — it was the one part of the CI change with no
+observable result. It now has two ways to run early, both of which build a release AAB and run
+the same script:
+
+**1. On a PR, with a label.** Add the label **`preflight-dry-run`** to the pull request
+(PR → Labels → `preflight-dry-run`). The `build` job builds the release APK/AAB, `Release
+Preflight` runs against the AAB, and the result appears on the PR's checks list. Re-running is a
+push (any `synchronize` event) or Actions → the run → *Re-run all jobs*. Remove the label to go
+back to the normal debug-only build.
+
+**2. Manually, from the Actions tab.** Actions → **Flutter Build & Test** → *Run workflow* → pick
+the branch (`develop` or `main`) → *Run workflow*. Same build, same dry-run preflight.
+GitHub only shows that button for workflows that exist on the **default branch (`main`)**, so this
+option becomes available once this workflow is on `main`; the label works immediately.
+
+What a dry run changes: `tools/preflight.py --dry-run` reports the two checks that can only be
+satisfied by a real release — **versionCode higher than the last tag** and **this version's tag
+is not already taken** — as `INFO` instead of `FAIL`, and still fails on the certificates,
+16 KB alignment and store-copy checks. The run's exit code is 0 unless a real problem is found.
+
+What a dry run does **not** do: it does not create a tag, a GitHub Release, or any Play upload,
+and its AAB is **debug-signed** because `KEYSTORE_PROPERTIES` / `KEYSTORE_BASE64` are injected on
+tag builds only. That does not affect the checks — preflight inspects alignment and store copy,
+never the signature — but never upload a dry-run AAB to Play.
 
 ## Current Workflow Branches
 
