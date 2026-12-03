@@ -1004,3 +1004,17 @@ all now written down rather than remembered:
 
 No `lib/` or `test/` file touched in §25's docs work; only `pubspec.yaml` moved (`0.14.4+57` →
 `1.1.1+58`), and `preflight --dry-run` confirms versionCode 58 > the `v0.14.4` tag.
+
+6. **`CHANGELOG.md` carries `## [1.1.1] — 2026-12-03`, and `[Unreleased]` is empty again.** The whole
+   1.1.1 body (telemetry, preflight gate, sign-in error reporting, ARB parity check, determinism
+   tests, DST window + calendar-day fixes, settings-sheet banner fix, release-asset rename) was
+   under `[Unreleased]`, so the release PR would have had to re-sort 30 bullets at the last moment.
+   The heading was inserted above the existing bullets and nothing else moved, so preflight still
+   reads the `1.1.1` store block (306 / 353 characters) and all five checks pass on the bumped tree.
+7. **`store/TAMA-MESSAGE-1.1.1.md` is the paste-ready hand-off for the upload.** Same two-language
+   shape as `TAMA-MESSAGE-0.14.4.md`, but this one is a real upload: the AAB is the
+   `RandomRecall-v1.1.1.aab` asset on the `v1.1.1` GitHub Release, so the store build is the commit
+   `main` points at. Blocks are copied verbatim from `store/PLAY_STORE_LISTING.md` and
+   `store/RELEASE_NOTES.md` and were checked mechanically (each block appears exactly twice — once
+   per language version — in the message). The listing text is flagged "check only" because it has
+   not changed since 0.14.4; only the release notes and the upload steps are new work for Tama.
