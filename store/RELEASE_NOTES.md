@@ -9,10 +9,10 @@ names, no test counts, no build jargon.
 
 ---
 
-## 0.15.0 — DRAFT, not uploaded (ships with the next version bump)
+## 1.1.1 (58) — DRAFT, not uploaded
 
-> Written 2026-12-03. The code behind it is on `develop` (`#59`, `#60`); do not paste this into the
-> Play Console until `pubspec.yaml` reads `0.15.0` and the release PR has merged into `main`.
+> Written 2026-12-03. `pubspec.yaml` already reads `1.1.1+58`; do not paste this into the Play
+> Console until the `release/1.1.1` PR has merged into `main` and the AAB is built from that commit.
 
 **en-US**
 

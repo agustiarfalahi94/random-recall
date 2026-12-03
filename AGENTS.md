@@ -4,8 +4,9 @@
 
 ## Project
 
-- Random Recall — Flutter quiz/notification app. v0.14.4+57 · Flutter 3.41.6 · Firebase (Auth, Firestore, Storage, Analytics, Crashlytics, Performance, Remote Config, App Check) · AdMob (**enabled** — `kAdsEnabled = true`; ads are the only revenue) · sqflite · provider · l10n EN/ID · Android-first (`com.inkpebble.randomrecall`).
+- Random Recall — Flutter quiz/notification app. v1.1.1+58 · Flutter 3.41.6 · Firebase (Auth, Firestore, Storage, Analytics, Crashlytics, Performance, Remote Config, App Check) · AdMob (**enabled** — `kAdsEnabled = true`; ads are the only revenue) · sqflite · provider · l10n EN/ID · Android-first (`com.inkpebble.randomrecall`).
 - **One full version, no subscription.** Every feature is unlocked for every user; there is no paywall, no entitlement, and no IAP SDK.
+- **Version scheme `MAJOR.MINOR.PATCH`** — the major number moved to `1` because the app is live on Play for real users; a minor bump marks a major fix (the Google Sign-In repair that made cloud backup work again); a patch bump marks the minor fixes and stability work that keep the next upload from regressing. The `+N` build number still rises by exactly one per store upload.
 
 ## Git flow
 

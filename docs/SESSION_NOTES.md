@@ -973,8 +973,8 @@ require eight consecutive days starting today with no gap and no repeat: 00:30 o
 
 ## 25. Reporting template, Play notes draft, `main` before Play (2026-12-03)
 
-Four process rules the user asked for after the post-release summary, all now written down rather
-than remembered:
+Four process rules the user asked for after the post-release summary, plus the version decision,
+all now written down rather than remembered:
 
 1. **The report shape is the default.** `AGENTS.md` → "How to report to the user" now carries the
    exact template used for the post-release summary: state first (three lines), then one block per
@@ -984,7 +984,7 @@ than remembered:
    in every answer. The user already knows the pipeline is fix → `develop` → release PR → `main` →
    Play; repeating it reads as a warning. It is stated once, in one line, then dropped.
 3. **Play "What's new" gets the impactful item, in plain language.** `store/RELEASE_NOTES.md` now
-   holds a DRAFT `0.15.0` block (en + id) covering the reminder clock-change fix and the Google
+   holds a DRAFT `1.1.1 (58)` block (en + id) covering the reminder clock-change fix and the Google
    sign-in error reporting, written from the non-technical layer of the summary. The preflight
    store check only reads the section for the version being tagged, so an unshipped draft block
    cannot break a release gate — and `AGENTS.md` says it is never pasted until `pubspec.yaml`
@@ -994,4 +994,13 @@ than remembered:
    into `main`, tag that commit, build the AAB from it, never upload from `develop` or a feature
    branch.
 
-Docs-only change: no `lib/` or `test/` file touched, version stays `0.14.4+57`.
+5. **The next version is `1.1.1+58`, not `0.15.0`.** The user chose a deliberate scheme: the major
+   number becomes `1` because the app is live on Play for real users, the minor `1` marks the major
+   fix (Google Sign-In and cloud backup working again), and the patch `1` covers the minor fixes and
+   stability work bundled with it — the reminder DST/calendar-day fix, the sign-out ad-banner fix,
+   reminder telemetry and the sturdier sign-in error reporting. `pubspec.yaml`, the `AGENTS.md`
+   version line and the release-notes heading all say `1.1.1` so preflight reads one version
+   everywhere. The scheme is written into `AGENTS.md` → Project so later bumps follow it.
+
+No `lib/` or `test/` file touched in §25's docs work; only `pubspec.yaml` moved (`0.14.4+57` →
+`1.1.1+58`), and `preflight --dry-run` confirms versionCode 58 > the `v0.14.4` tag.
