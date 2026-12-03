@@ -41,6 +41,13 @@ dart format --set-exit-if-changed lib/
 flutter test
 ```
 
+Before tagging a release, run the gate (it reads the built bundle, so build it first):
+
+```sh
+flutter build appbundle --release
+python3 tools/preflight.py
+```
+
 The Firebase Android configuration is intentionally not committed. For local
 Firebase development, place the configuration file supplied by Firebase at
 `android/app/google-services.json` and keep it out of version control.

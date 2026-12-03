@@ -589,6 +589,57 @@ blocks were rewritten to be user-facing and keyword-aware; the paste-ready messa
 three text blocks plus the "Manage store presence" ask — is `store/TAMA-MESSAGE-0.14.4.md`, generated
 from `store/PLAY_STORE_LISTING.md` and `store/RELEASE_NOTES.md`.
 
+## 19. The pre-tag gate and sign-in telemetry (2026-12-01)
+
+Two things that protect the *next* release, both from failures that shipped silently.
+
+**`tools/preflight.py`.** Run it after `flutter build appbundle --release` / `flutter build apk
+--release` and before `git tag`. It has no dependencies beyond Python 3 and git, and it reads the
+real files rather than a copy of them:
+
+| Group | What it refuses | The failure it prevents |
+|---|---|---|
+| version | a `versionCode` not higher than the last `v*` tag's `pubspec.yaml`, or a tag that already exists for this version | a Play upload rejected for a duplicate versionCode — after the AAB is built |
+| certificates | a missing SHA-1 from the three live keys, or a `serverClientId` that is not a `client_type: 3` client in the file | silent `canceled` sign-in for whoever installs that build (§17, §18) |
+| 16 KB | any 64-bit `.so` whose `LOAD` `p_align` is below `0x4000` | the 16 KB crash + Play update block (§16) |
+| store copy | app name > 30, short > 80, long > 4000, "What's new" > 500, or no notes block for this version | the Console refusing the paste, or shipping last release's notes |
+
+**The certificate check is "all three present", not "exactly three".** The file currently lists
+four hashes — `040c9b9e…` from §17 is still there next to `c74b7359…` from §18 — and that is fine:
+the extra entry is the certificate that turned out not to be the signing key, it costs nothing, and
+removing it is one more chance to remove the right one by mistake. The three that matter are
+`d3a4d2ee…` (upload key), `a647ff68…` (debug) and `c74b7359…` (Play app signing).
+
+**The 16 KB check parses the bundle, not the source.** It walks `base/lib/{arm64-v8a,x86_64,riscv64}/*.so`
+in the zip and reads `p_align` from each `PT_LOAD` program header of the ELF64 header
+(`e_phoff` at `0x20`, `p_align` at offset 48 of the 56-byte header). `armeabi-v7a` is skipped on
+purpose — the requirement is 64-bit only. Validated against the NDK's own aarch64 runtime libraries
+as well as the shipped bundle.
+
+**Sign-in telemetry.** `AuthService.signInWithGoogle` used to `debugPrint` non-cancel failures and
+rethrow, which is invisible on a release build: the user sees a snackbar and nothing reaches the
+console. Now every path reports:
+
+- `sign_in_failed` — Analytics event with `method` and a low-cardinality `reason`, plus a non-fatal
+  Crashlytics record grouped by that reason (release builds only). Labels come from
+  `AuthService.signInFailureReason`: `google_sign_in.<code>`, `firebase_auth.<code>`,
+  `unexpected.<Type>`. Never a message, never an address.
+- `sign_in_canceled` — Analytics only, no Crashlytics. A back-press is not an error and a record per
+  back-press would bury the real ones.
+
+**Why count cancellations at all.** §18's entire failure mode was `canceled`: an unregistered
+certificate makes Credential Manager refuse before any UI-specific error exists. So a key rotation
+cannot be reported as an error — it has to be inferred from shape: `sign_in_canceled` rising while
+`login` (method `google`) stays flat. That comparison is the chart to read before believing the next
+"sign-in is broken" report is a user problem. It is also why the cancellation codes are a named
+predicate (`AuthService.isGoogleUserCancellation`) instead of an inline `||` chain: the tests pin the
+set, so adding `userMismatch` to the silent group would fail before it ships.
+
+**Not instrumented.** Email/password and phone sign-in (the user asked for the Google path; those two
+surface their own `FirebaseAuthException` strings in the UI already), and the
+`account-exists-with-different-credential` branch, which is a supported path handled by the linking
+dialog rather than a failure.
+
 ## 19. Ad banner covered the settings sheet (2026-12-01) — P0
 
 **Symptom.** Opening Settings, the banner sat on top of the Sign out row instead of in its own strip.

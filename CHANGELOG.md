@@ -7,6 +7,13 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 
 ## [Unreleased]
 
+### Added
+- **`tools/preflight.py` — one gate to run before a `v*` tag.** It fails on the four things that each cost a release cycle already: a `versionCode` that is not higher than the last tag's `pubspec.yaml`, a `google-services.json` missing any of the three live signing certificates or the `serverClientId` web client v7 sign-in needs, a 64-bit `.so` in the built bundle whose `LOAD` segments are not 16 KB aligned, and store copy over Play's 80 / 4000 / 500-character limits. The store text is read out of `store/`, so it validates the exact strings that get pasted into the Console.
+- **Sign-in failures are reported instead of only printed.** A non-cancel `GoogleSignInException`, a missing ID token and any `FirebaseAuthException` from the Google path now fire a `sign_in_failed` Analytics event with a `reason` (`google_sign_in.networkError`, `firebase_auth.internal-error`, …) and a non-fatal Crashlytics record grouped by that reason. Cancellations fire `sign_in_canceled` — Analytics only, no Crashlytics, because a cancellation is not an error.
+
+### Note
+- **A Play signing-key rotation looks like a cancellation, not an error.** Credential Manager refuses an unregistered certificate and `google_sign_in` reports `canceled` (docs/SESSION_NOTES.md §18), so the code path that ignores cancellations would also hide the next rotation. That is why the cancellation is counted: the signal is `sign_in_canceled` climbing while `login` (method `google`) stays flat.
+
 ### Fixed
 - **The ad banner no longer sits on top of the settings sheet's Sign out row.** The settings menu is a modal bottom sheet, and a modal sheet only strips the *top* padding from `MediaQuery` — so its content ran to the bottom edge of the screen while the persistent banner (drawn above the whole app) covered the last ~50 dp, which is exactly where Sign out sits. The sheet now consumes the same bottom padding every other page does, so the banner gets its own strip below the content.
 
