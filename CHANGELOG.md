@@ -13,11 +13,18 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
   - `reminder_shown` — reported on the next launch for slots whose time has passed, with `scheduled_at`, `delay_seconds` and `still_in_tray`. Android has no delivery callback, so this is an observation: the delay is an upper bound, and a missing tray entry (MIUI/HyperOS) is reported as `still_in_tray: 0` rather than being treated as a failure.
   - `notification_tapped` now records `oem_family`, `question_id` and `delay_seconds` (scheduled → tap), and is logged once, where the tap actually arrives. It used to be logged by the answer screen, which miscounted reminders from builds or reschedules with no mirror entry.
 - `question_answered` carries `oem_family`, so answers that came from a notification can be compared across vendors.
+- **`tools/preflight.py` — one gate to run before a `v*` tag.** It fails on the four things that each cost a release cycle already: a `versionCode` that is not higher than the last tag's `pubspec.yaml`, a `google-services.json` missing any of the three live signing certificates or the `serverClientId` web client v7 sign-in needs, a 64-bit `.so` in the built bundle whose `LOAD` segments are not 16 KB aligned, and store copy over Play's 80 / 4000 / 500-character limits. The store text is read out of `store/`, so it validates the exact strings that get pasted into the Console.
+- **Sign-in failures are reported instead of only printed.** A non-cancel `GoogleSignInException`, a missing ID token and any `FirebaseAuthException` from the Google path now fire a `sign_in_failed` Analytics event with a `reason` (`google_sign_in.networkError`, `firebase_auth.internal-error`, …) and a non-fatal Crashlytics record grouped by that reason. Cancellations fire `sign_in_canceled` — Analytics only, no Crashlytics, because a cancellation is not an error.
 
 ### Changed
 - **The schedule mirror now records when a reminder was reported.** Delivered entries get a `shown_at` stamp so the startup pass cannot log the same reminder twice, and a tapped reminder is stamped immediately instead of also being counted as shown later. Delivery reporting is capped at 25 events per launch so a backlog cannot flood Analytics on cold start.
 
----
+### Fixed
+- **The ad banner no longer sits on top of the settings sheet's Sign out row.** The settings menu is a modal bottom sheet, and a modal sheet only strips the *top* padding from `MediaQuery` — so its content ran to the bottom edge of the screen while the persistent banner (drawn above the whole app) covered the last ~50 dp, which is exactly where Sign out sits. The sheet now consumes the same bottom padding every other page does, so the banner gets its own strip below the content.
+
+### Note
+- **A Play signing-key rotation looks like a cancellation, not an error.** Credential Manager refuses an unregistered certificate and `google_sign_in` reports `canceled` (docs/SESSION_NOTES.md §18), so the code path that ignores cancellations would also hide the next rotation. That is why the cancellation is counted: the signal is `sign_in_canceled` climbing while `login` (method `google`) stays flat.
+
 
 ## [0.14.4] — 2026-11-25
 
@@ -975,3 +982,16 @@ The subscription tier is gone. Random Recall now ships as **one full version**: 
 - Onboarding flow: welcome → first question → notification setup
 - Home screen scaffold
 - Notification service with basic scheduling
+
+## [Unreleased]
+
+### Added
+- **`tools/check_arb_parity.py`, run on every PR.** A key that exists in `app_en.arb` but not `app_id.arb` does not break `flutter gen-l10n` — the app just shows English to Indonesian users, which is invisible until someone reports it. The check fails CI when the two files disagree on message keys, on `{placeholders}` (including ICU plural arguments), or when a string is empty or still says TODO. It reads the ARB files directly, so it catches the problem before generation hides it.
+
+### Fixed
+- **GitHub Release assets were never actually renamed.** The release job passed `"app-release.apk#RandomRecall-$TAG_NAME.apk"`, but `#` is `gh`'s *display label* syntax: the page showed the friendly name while the file downloaded as `app-release.apk`. The job now renames the files before attaching them, so asset name and download name are `RandomRecall-vX.Y.Z.apk` / `.aab`, and `--verify-tag` stops a release being created against a missing tag.
+- **`tools/preflight.py` now gates tags in CI.** Version code, signing certificates + `serverClientId`, 16 KB native-library alignment and store-copy limits were a manual pre-tag checklist; they now run as a `Release Preflight` job that `Create GitHub Release` depends on, so a bad tag fails the workflow instead of the Play upload.
+
+### Changed
+- `CI_CD_SETUP.md` documents the preflight job, the localisation gate, and the tag-hiding trick that lets preflight compare against the previous release on a tag build.
+- **`Release Preflight` can now be exercised without cutting a tag.** It was tag-only, so no run had ever executed it. The workflow also accepts a manual dispatch and the `preflight-dry-run` PR label; both build the release AAB (debug-signed — the signing secrets stay tag-only) and run `tools/preflight.py --dry-run`, which reports the two tag-dependent checks (versionCode bump, re-tag) as INFO while certificates, 16 KB alignment and store copy still fail exactly as on a release. Trigger steps are in `CI_CD_SETUP.md`.

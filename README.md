@@ -41,6 +41,13 @@ dart format --set-exit-if-changed lib/
 flutter test
 ```
 
+Before tagging a release, run the gate (it reads the built bundle, so build it first):
+
+```sh
+flutter build appbundle --release
+python3 tools/preflight.py
+```
+
 The Firebase Android configuration is intentionally not committed. For local
 Firebase development, place the configuration file supplied by Firebase at
 `android/app/google-services.json` and keep it out of version control.
@@ -103,6 +110,11 @@ A `v*` tag builds the release APK **and** the release AAB after the checks pass
 and attaches both to a GitHub Release. The AAB is what the Play Console accepts;
 the APK is for testers. Release signing secrets are injected only for tag builds,
 and debug APKs are compile checks that are never published.
+
+The release gate (`tools/preflight.py`) can be exercised before a tag: add the
+`preflight-dry-run` label to a PR, or run the workflow manually from the Actions
+tab. Both build the release AAB and run the gate with the two tag-only checks
+reported as INFO instead of failing — see [`CI_CD_SETUP.md`](CI_CD_SETUP.md).
 
 Uploading to Play is a human step by default: Google Play has no "pull from
 GitHub" option, and only the Play Developer API can push a bundle. See
