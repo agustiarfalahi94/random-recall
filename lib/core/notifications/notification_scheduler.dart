@@ -61,9 +61,17 @@ class NotificationScheduler {
     // Allow frequency to exceed question count by repeating questions if necessary.
     final dailyFrequency = frequency;
 
+    // Walk the calendar, not the clock. `now.add(Duration(days: n))` adds real
+    // time, so across a DST change it lands on the wrong local date: +24 h from
+    // 23:30 on the day before spring-forward is 00:30 on the day after the
+    // transition (the transition day is skipped), and +24 h from 00:30 before
+    // fall-back is 23:30 the same date (the day repeats). Stepping a UTC date and
+    // rebuilding local midnight from its y/m/d keeps the wall clock — and the
+    // window — anchored to the calendar day.
+    final firstDay = DateTime.utc(now.year, now.month, now.day);
     for (int dayOffset = 0; dayOffset < daysToSchedule; dayOffset++) {
-      // Add duration to 'now' (which is already local) to get the target day
-      final targetDate = now.add(Duration(days: dayOffset));
+      final day = firstDay.add(Duration(days: dayOffset));
+      final targetDate = tz.TZDateTime(tz.local, day.year, day.month, day.day);
       final weekday = targetDate.weekday; // 1=Mon … 7=Sun
 
       if (!activeDays.contains(weekday)) continue;

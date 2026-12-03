@@ -158,6 +158,87 @@ void main() {
     });
   });
 
+  // ── Calendar days across a DST change ──────────────────────────────────────
+  // `now.add(Duration(days: n))` is real time, so near midnight it can land on
+  // the wrong local date: the run then skips the transition day or schedules it
+  // twice. Each target day must come from local midnight of the calendar date.
+
+  group('calendar days across a DST change', () {
+    setUp(() => useZone('America/New_York'));
+
+    DateTime dayOf(ScheduledSlot slot) => DateTime(
+      slot.scheduledAt.year,
+      slot.scheduledAt.month,
+      slot.scheduledAt.day,
+    );
+
+    void expectConsecutiveDays(
+      List<ScheduledSlot> slots,
+      DateTime first, {
+      int? days,
+    }) {
+      final unique = slots.map(dayOf).toSet().toList()..sort();
+      expect(unique.first, first, reason: 'first day was ${unique.first}');
+      expect(
+        unique,
+        hasLength(days ?? NotificationScheduler.daysToSchedule),
+        reason: 'days covered: $unique',
+      );
+      for (var i = 1; i < unique.length; i++) {
+        expect(
+          unique[i].difference(unique[i - 1]).inDays,
+          1,
+          reason: 'gap between ${unique[i - 1]} and ${unique[i]}',
+        );
+      }
+    }
+
+    test('the day before fall-back, run just after midnight: no repeated day', () {
+      // 00:30 on Sat 31 Oct 2026; +24 h lands at 23:30 the *same* date, so the
+      // old code turned day 2 into a second copy of 1 November.
+      final now = tz.TZDateTime(tz.local, 2026, 10, 31, 0, 30);
+      final slots = slotsFor(now: now, startHour: 9, endHour: 17, frequency: 2);
+      expectConsecutiveDays(slots, DateTime(2026, 10, 31));
+      expect(
+        slots.where((slot) => dayOf(slot) == DateTime(2026, 11, 1)),
+        hasLength(2),
+        reason:
+            '1 November got ${slots.where((s) => dayOf(s) == DateTime(2026, 11, 1)).length} slots',
+      );
+      for (final slot in slots.where(
+        (s) => dayOf(s) == DateTime(2026, 11, 1),
+      )) {
+        expect(slot.scheduledAt.hour, inInclusiveRange(9, 16));
+      }
+    });
+
+    test(
+      'the day before spring-forward, run just before midnight: no skipped day',
+      () {
+        // 23:30 on Sat 7 Mar 2026; +24 h lands at 00:30 on 9 March, so the old
+        // code skipped 8 March entirely.
+        final now = tz.TZDateTime(tz.local, 2026, 3, 7, 23, 30);
+        final slots = slotsFor(
+          now: now,
+          startHour: 9,
+          endHour: 17,
+          frequency: 1,
+        );
+        // Today's 09:00 is already past, so the schedule starts tomorrow.
+        expectConsecutiveDays(
+          slots,
+          DateTime(2026, 3, 8),
+          days: NotificationScheduler.daysToSchedule - 1,
+        );
+        expect(
+          slots.where((slot) => dayOf(slot) == DateTime(2026, 3, 8)),
+          isNotEmpty,
+          reason: 'the DST transition day was skipped',
+        );
+      },
+    );
+  });
+
   // ── Timezone change ─────────────────────────────────────────────────────────
 
   group('timezone change', () {

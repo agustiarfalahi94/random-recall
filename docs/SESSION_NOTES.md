@@ -894,7 +894,7 @@ is on `main`) and the real tag path with `git tag -d` + the release jobs.
 Sections 19–23a cover the same day's work and were merged just before this one (PRs #53–#58),
 so this section is §24 rather than the §22 it was written as.
 
-**What was added.** `test/core/notifications/notification_scheduler_determinism_test.dart` — 14 tests
+**What was added.** `test/core/notifications/notification_scheduler_determinism_test.dart` — 16 tests
 over `NotificationScheduler.computeSlots` and the two helpers in
 `lib/core/notifications/schedule_mode.dart`, all pure (no channel, no DB):
 
@@ -939,11 +939,34 @@ assert is the code that actually runs.
 (`git stash push -- lib/core/notifications/notification_scheduler.dart`) and rerunning the new file
 fails exactly two tests: `slot 2026-03-08 04:14:00.000-0400 fell outside the 01:00–04:00 window
 (whole day: [01:03, 01:50, 03:38, 04:14])` and `a start == end window schedules nothing` (2 slots
-instead of none). With the fix: 14/14, whole suite 119/119.
+instead of none). With the fix: 16/16, whole suite 133/133.
 
-**Gotcha for the next person.** `targetDate = now.add(Duration(days: dayOffset))` is still *absolute*
-time, so across a DST change the local wall clock of successive days drifts by an hour. It does not
-affect the window (both edges are rebuilt from `targetDate`'s y/m/d), but a schedule run at 08:30 the
-day before a fall-back can place "tomorrow" at 07:30 local. Not fixed here — changing it means
-deciding whether `daysToSchedule` counts local midnights or 24-hour periods, which needs its own
-tests.
+## 24a. Calendar days replaced the +24 h walk (2026-12-03, follow-up to §24)
+
+§24 left one gap open: `targetDate = now.add(Duration(days: dayOffset))` steps *real* time, not the
+calendar. The note in §24 predicted the wrong symptom, which is why it took a second pass to pin:
+the window never drifted, because both edges were already rebuilt from `targetDate`'s y/m/d. What
+drifted was the **date itself**, and only for runs inside an hour of midnight:
+
+- **Spring forward.** `2026-03-07 23:30` + 24 h = `2026-03-09 00:30` (the day lost an hour), so
+day 1 became 9 March and **8 March — the transition day — was never scheduled**.
+- **Fall back.** `2026-10-31 00:30` + 24 h = `2026-10-31 23:30` (the next day gained an hour), so
+day 2 repeated 1 November and **7 November was dropped** — 7 unique dates instead of 8.
+
+**The fix.** Step a DST-free calendar and rebuild local midnight from its y/m/d:
+
+```dart
+final firstDay = DateTime.utc(now.year, now.month, now.day);
+for (int dayOffset = 0; dayOffset < daysToSchedule; dayOffset++) {
+  final day = firstDay.add(Duration(days: dayOffset));
+  final targetDate = tz.TZDateTime(tz.local, day.year, day.month, day.day);
+```
+
+`daysToSchedule` now counts local calendar days (today + 7), which is what the UI means by "the next
+week" and what the old code did on every day that was not a transition day.
+
+**New tests (2, in the `calendar days across a DST change` group).** Both walk the produced dates and
+require eight consecutive days starting today with no gap and no repeat: 00:30 on 31 Oct 2026
+(fall-back eve) and 23:30 on 7 Mar 2026 (spring-forward eve). On the previous code they fail with
+`days covered: [10-31 … 11-06]` (Nov 1 twice, Nov 7 missing) and `Actual: DateTime:<2026-03-09>`
+(Mar 8 skipped); with the fix, 16/16 and the suite at 133/133.
