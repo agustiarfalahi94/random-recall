@@ -105,7 +105,7 @@ and verify everything on the code side and walk the user through the console ste
 
 ### A. Agent-side (code/CI — do these when asked to "prepare release")
 
-1. **Run the full validation**: `flutter analyze` (0 issues), `dart format --set-exit-if-changed lib/ test/`, `flutter test` (105/105).
+1. **Run the full validation**: `flutter analyze` (0 issues), `dart format --set-exit-if-changed lib/ test/`, `flutter test` (133/133).
 2. **Bump version** in `pubspec.yaml` (e.g. `0.13.19+50`) + add a `CHANGELOG.md` entry for it.
 3. **Build the release AAB locally** and verify it compiles + is obfuscated:
    ```bash

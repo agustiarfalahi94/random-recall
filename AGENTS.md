@@ -22,7 +22,7 @@
 ```bash
 flutter analyze                 # must say "No issues found!"
 dart format --output=none --set-exit-if-changed lib/ test/
-flutter test                    # 105/105
+flutter test                    # 133/133
 flutter build apk --debug       # when native code or deps changed
 python3 tools/preflight.py      # before ANY v* tag — see below
 ```
