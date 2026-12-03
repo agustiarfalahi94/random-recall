@@ -673,5 +673,25 @@ vs tag `v0.14.4`) would fail immediately, which is a correct *gate* and a useles
 and the workflow YAML parses with `on: [push, pull_request, workflow_dispatch]` and jobs
 `analyze → test → build → preflight → release`.
 
-**Still unobserved until the first run:** the dispatch path on `main`, and the tag path itself. The
-PR label path is the one to watch on this PR.
+**First real run (PR #58, run 47036862665).** The `preflight-dry-run` label fired a
+`pull_request`/`labeled` run, `Release Preflight` executed for the first time and passed:
+
+```
+##[notice]Dry run — tag-only checks are reported as INFO.
+Random Recall — release preflight (com.inkpebble.randomrecall · version 0.14.4+57 · dry run)
+  INFO  versionCode 57 (from 0.14.4+57)
+  INFO  tag v0.14.4 already exists
+  PASS  4 certificate hashes registered (3 required)
+  PASS  serverClientId matches a web OAuth client in google-services.json
+  PASS  12 64-bit libraries in app-release.aab
+  PASS  Play character limits
+Dry run: 4 checks passed, 2 tag-only check(s) reported as INFO — no gate applied.
+```
+
+That confirms the artifact path (`download-artifact` → `build/app-release.aab`), the
+`google-services.json` decode from the secret, and the `case "$GITHUB_REF"` branch. The same PR's
+push-triggered run 47036838797 (queued before the label existed) shows `Release Preflight: skipped`,
+which is the gate behaving correctly — the job only appears when it is asked for or on a tag.
+
+**Still unobserved:** the manual `workflow_dispatch` button (GitHub only offers it once this workflow
+is on `main`) and the real tag path with `git tag -d` + the release jobs.
