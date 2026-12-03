@@ -8,14 +8,23 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 ## [Unreleased]
 
 ### Added
+- **Reminder delivery telemetry — the missing half of the retention loop.** Reminders are how the app brings people back, but the only signal was `notification_tapped`, which says nothing about whether the reminder *arrived*. Three Analytics events now describe the pipeline end to end, each carrying a coarse `oem_family` (`xiaomi`, `samsung`, `oppo`, …) so a drop can be attributed to a vendor's battery manager rather than guessed at:
+  - `reminder_scheduled` — one per slot queued, with `scheduled_at`, `scheduled_hour_of_day`, `scheduled_day_of_week`, `minutes_from_now`, `slot_index` and `exact_scheduling` (whether the OS accepted an exact alarm or fell back to inexact).
+  - `reminder_shown` — reported on the next launch for slots whose time has passed, with `scheduled_at`, `delay_seconds` and `still_in_tray`. Android has no delivery callback, so this is an observation: the delay is an upper bound, and a missing tray entry (MIUI/HyperOS) is reported as `still_in_tray: 0` rather than being treated as a failure.
+  - `notification_tapped` now records `oem_family`, `question_id` and `delay_seconds` (scheduled → tap), and is logged once, where the tap actually arrives. It used to be logged by the answer screen, which miscounted reminders from builds or reschedules with no mirror entry.
+- `question_answered` carries `oem_family`, so answers that came from a notification can be compared across vendors.
 - **`tools/preflight.py` — one gate to run before a `v*` tag.** It fails on the four things that each cost a release cycle already: a `versionCode` that is not higher than the last tag's `pubspec.yaml`, a `google-services.json` missing any of the three live signing certificates or the `serverClientId` web client v7 sign-in needs, a 64-bit `.so` in the built bundle whose `LOAD` segments are not 16 KB aligned, and store copy over Play's 80 / 4000 / 500-character limits. The store text is read out of `store/`, so it validates the exact strings that get pasted into the Console.
 - **Sign-in failures are reported instead of only printed.** A non-cancel `GoogleSignInException`, a missing ID token and any `FirebaseAuthException` from the Google path now fire a `sign_in_failed` Analytics event with a `reason` (`google_sign_in.networkError`, `firebase_auth.internal-error`, …) and a non-fatal Crashlytics record grouped by that reason. Cancellations fire `sign_in_canceled` — Analytics only, no Crashlytics, because a cancellation is not an error.
+
+### Changed
+- **The schedule mirror now records when a reminder was reported.** Delivered entries get a `shown_at` stamp so the startup pass cannot log the same reminder twice, and a tapped reminder is stamped immediately instead of also being counted as shown later. Delivery reporting is capped at 25 events per launch so a backlog cannot flood Analytics on cold start.
+
+### Fixed
+- **The ad banner no longer sits on top of the settings sheet's Sign out row.** The settings menu is a modal bottom sheet, and a modal sheet only strips the *top* padding from `MediaQuery` — so its content ran to the bottom edge of the screen while the persistent banner (drawn above the whole app) covered the last ~50 dp, which is exactly where Sign out sits. The sheet now consumes the same bottom padding every other page does, so the banner gets its own strip below the content.
 
 ### Note
 - **A Play signing-key rotation looks like a cancellation, not an error.** Credential Manager refuses an unregistered certificate and `google_sign_in` reports `canceled` (docs/SESSION_NOTES.md §18), so the code path that ignores cancellations would also hide the next rotation. That is why the cancellation is counted: the signal is `sign_in_canceled` climbing while `login` (method `google`) stays flat.
 
-### Fixed
-- **The ad banner no longer sits on top of the settings sheet's Sign out row.** The settings menu is a modal bottom sheet, and a modal sheet only strips the *top* padding from `MediaQuery` — so its content ran to the bottom edge of the screen while the persistent banner (drawn above the whole app) covered the last ~50 dp, which is exactly where Sign out sits. The sheet now consumes the same bottom padding every other page does, so the banner gets its own strip below the content.
 
 ## [0.14.4] — 2026-11-25
 
