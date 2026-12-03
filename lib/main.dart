@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/notifications/background_worker.dart';
 import 'core/notifications/notification_service.dart';
+import 'core/notifications/reminder_telemetry.dart';
 import 'core/services/analytics_service.dart';
 import 'core/services/root_detection_service.dart';
 import 'core/utils/battery_optimization.dart';
@@ -91,6 +92,11 @@ Future<void> main() async {
     !kDebugMode,
   );
 
+  // Reminder telemetry: resolve the OEM family once and stamp it on reminder
+  // events. Reminders are the retention loop, and OEM battery managers are the
+  // usual reason they stop arriving — a drop is meaningless unattributed.
+  AnalyticsService.instance.setOemFamily(await detectOemFamily()).ignore();
+
   // Remote Config: set defaults that mirror current hardcoded values,
   // then fetch latest in the background (applied next cold start)
   final rc = FirebaseRemoteConfig.instance;
@@ -147,6 +153,10 @@ Future<void> main() async {
       // Clear any mirror-log entries for questions deleted since last run
       // so the badge doesn't stay stuck after deletions.
       await NotificationService.instance.cleanStaleMirrorEntries();
+
+      // Report reminders that fired while the app was closed, before the
+      // launch-tap handler marks its own entry as accounted for.
+      await NotificationService.instance.logDeliveredReminders();
 
       await NotificationService.instance.handleNotificationLaunch();
 

@@ -589,10 +589,310 @@ blocks were rewritten to be user-facing and keyword-aware; the paste-ready messa
 three text blocks plus the "Manage store presence" ask — is `store/TAMA-MESSAGE-0.14.4.md`, generated
 from `store/PLAY_STORE_LISTING.md` and `store/RELEASE_NOTES.md`.
 
-## 22. Scheduler determinism tests + the DST window bug (2026-12-03)
+## 19. The pre-tag gate and sign-in telemetry (2026-12-01)
 
-Sections 19–21 land with PRs #56–#58, still open, so this one keeps the next number instead of
-shifting theirs.
+Two things that protect the *next* release, both from failures that shipped silently.
+
+**`tools/preflight.py`.** Run it after `flutter build appbundle --release` / `flutter build apk
+--release` and before `git tag`. It has no dependencies beyond Python 3 and git, and it reads the
+real files rather than a copy of them:
+
+| Group | What it refuses | The failure it prevents |
+|---|---|---|
+| version | a `versionCode` not higher than the last `v*` tag's `pubspec.yaml`, or a tag that already exists for this version | a Play upload rejected for a duplicate versionCode — after the AAB is built |
+| certificates | a missing SHA-1 from the three live keys, or a `serverClientId` that is not a `client_type: 3` client in the file | silent `canceled` sign-in for whoever installs that build (§17, §18) |
+| 16 KB | any 64-bit `.so` whose `LOAD` `p_align` is below `0x4000` | the 16 KB crash + Play update block (§16) |
+| store copy | app name > 30, short > 80, long > 4000, "What's new" > 500, or no notes block for this version | the Console refusing the paste, or shipping last release's notes |
+
+**The certificate check is "all three present", not "exactly three".** The file currently lists
+four hashes — `040c9b9e…` from §17 is still there next to `c74b7359…` from §18 — and that is fine:
+the extra entry is the certificate that turned out not to be the signing key, it costs nothing, and
+removing it is one more chance to remove the right one by mistake. The three that matter are
+`d3a4d2ee…` (upload key), `a647ff68…` (debug) and `c74b7359…` (Play app signing).
+
+**The 16 KB check parses the bundle, not the source.** It walks `base/lib/{arm64-v8a,x86_64,riscv64}/*.so`
+in the zip and reads `p_align` from each `PT_LOAD` program header of the ELF64 header
+(`e_phoff` at `0x20`, `p_align` at offset 48 of the 56-byte header). `armeabi-v7a` is skipped on
+purpose — the requirement is 64-bit only. Validated against the NDK's own aarch64 runtime libraries
+as well as the shipped bundle.
+
+**Sign-in telemetry.** `AuthService.signInWithGoogle` used to `debugPrint` non-cancel failures and
+rethrow, which is invisible on a release build: the user sees a snackbar and nothing reaches the
+console. Now every path reports:
+
+- `sign_in_failed` — Analytics event with `method` and a low-cardinality `reason`, plus a non-fatal
+  Crashlytics record grouped by that reason (release builds only). Labels come from
+  `AuthService.signInFailureReason`: `google_sign_in.<code>`, `firebase_auth.<code>`,
+  `unexpected.<Type>`. Never a message, never an address.
+- `sign_in_canceled` — Analytics only, no Crashlytics. A back-press is not an error and a record per
+  back-press would bury the real ones.
+
+**Why count cancellations at all.** §18's entire failure mode was `canceled`: an unregistered
+certificate makes Credential Manager refuse before any UI-specific error exists. So a key rotation
+cannot be reported as an error — it has to be inferred from shape: `sign_in_canceled` rising while
+`login` (method `google`) stays flat. That comparison is the chart to read before believing the next
+"sign-in is broken" report is a user problem. It is also why the cancellation codes are a named
+predicate (`AuthService.isGoogleUserCancellation`) instead of an inline `||` chain: the tests pin the
+set, so adding `userMismatch` to the silent group would fail before it ships.
+
+**Not instrumented.** Email/password and phone sign-in (the user asked for the Google path; those two
+surface their own `FirebaseAuthException` strings in the UI already), and the
+`account-exists-with-different-credential` branch, which is a supported path handled by the linking
+dialog rather than a failure.
+
+
+## 20. Ad banner covered the settings sheet (2026-12-01) — P0
+
+**Symptom.** Opening Settings, the banner sat on top of the Sign out row instead of in its own strip.
+
+**Why.** The banner is not per-page: `_AdBannerWrapper` in `main.dart` wraps the whole app in a `Stack` whose second child is the `AdWidget`, positioned `bottom: viewPadding.bottom`. Everything inside the `Navigator` — pages *and* modal routes — therefore draws underneath it. The wrapper's half of the contract is that it adds the banner height to `MediaQuery.padding.bottom`, so a page that consumes that padding leaves the strip free. Scaffold does not inset its body (see the SDK doc comment on `Scaffold`), which is why every page in this app wraps its content in `SafeArea`.
+
+Settings is `_SettingsSheet` (`lib/screens/home/home_screen.dart`), opened with `showModalBottomSheet(isScrollControlled: true)`. `ModalBottomSheetRoute` applies `MediaQuery.removePadding(removeTop: true)` only — the bottom padding reaches the sheet intact, but the sheet's `SingleChildScrollView` never consumed it, so its content ran to the screen edge.
+
+**Fix.** Wrap the sheet's scroll view in `SafeArea(top: false)`. Nothing else changes: the padding is already inflated by the banner, so the content stops exactly at the banner's top edge, and it collapses to the normal nav-bar inset when the banner is not visible. Any other bottom sheet added later needs the same one line — a sheet that ends in a button will always lose it to the banner otherwise.
+
+
+## 21. Crashlytics release-build receipt probe (2026-12-02)
+
+*Numbered from `develop` as it stands today; PRs #53–#55 add sections of their own, so the numbers
+may interleave when they land.*
+
+**Why.** The Crashlytics stack was upgraded (`firebase_crashlytics` 5.2.7 → Crashlytics 20.1.0) and
+`lib/main.dart` only enables collection outside debug (`setCrashlyticsCollectionEnabled(!kDebugMode)`).
+The `sign_in_failed` non-fatal added on the telemetry branch is only worth anything if a *release*
+build actually reaches the backend, so this was tested rather than assumed.
+
+**Method.** A temporary probe in `lib/main.dart`, deliberately never committed: a release-only
+`FirebaseCrashlytics.instance.recordError(...)` carrying marker `crashlytics_receipt_probe_20261202`
+and reason `crashlytics_receipt_probe`. Then `flutter build apk --release` (66 MB), `adb install -r` on
+the ADVAN XTab (`model:8004`, Android 13 / SDK 33, arm64-v8a). The local release key from
+`android/key.properties` signed it, so the update went in place and kept app data. The probe was
+reverted with `git checkout -- lib/main.dart`; no probe code exists in any commit.
+
+**What the release build showed.**
+
+- Crashlytics 20.1.0 initialised, settings reporting `collect_reports: true` and
+  `collect_logged_exceptions: true`.
+- logcat: `I flutter : CRASHLYTICS_PROBE: non-fatal recorded`.
+- The SDK's transport POSTed to
+  `https://crashlyticsreports-pa.googleapis.com/v1/firelog/legacy/batchlog` → **HTTP 200**; a second
+  request to `firebaselogging-pa.googleapis.com` also returned 200.
+
+**The run was repeated on stock GMS.** The first pass was recorded without checking which Play
+services package the app actually binds, and the XTab has *both* ReVanced microG
+(`app.revanced.android.gms`) *and* stock Play services (`com.google.android.gms` 26.45.31, enabled)
+installed, with both signed-in accounts (`type=com.google` and `type=app.revanced`)
+`agustiarfalahi94@gmail.com`. A second probe (`stock_gms_receipt_probe_20261202`, reason
+`stock_gms_receipt_probe`) built and installed the same way at 20:53–20:54 showed the batchlog POST
+returning **200** at 20:53:30, a second POST to `firebaselogging-pa.googleapis.com` at 20:54:22, and a
+call stack resolving through
+`com.google.android.gms.dynamite_cronetdynamite@264531029` — i.e. the unpatched app talks to
+**stock GMS**, not microG. The App Check 403 recorded below comes from the same run.
+
+**What that proves, and what it does not.** A 200 means Google accepted the upload: the release
+build's Crashlytics path (init → recording → transport → authenticated endpoint) is live, and a
+non-fatal from a release install is no longer a guess. It is *not* proof that the issue is visible in
+the console — grouping and display are server-side and can lag (up to ~24 h for a first signature).
+Reading the console needs the user's Google session, so that check is theirs; when it is read, the
+issue must be matched on the marker in the stack rather than the title (a bare `Exception` groups as
+`Non-fatal Exception`), on version `0.14.4 (57)`, on device `ADVAN_XTAB`, first seen ~10:51–10:55.
+
+**Caveat — sideloaded builds fail App Check with 403.** The same stock-GMS run logged
+`firebase_app_check/unknown`: HTTP **403**, `body: App attestation failed.` The app uses
+`AndroidPlayIntegrityProvider()` (no debug fallback outside `kDebugMode`), and Play Integrity will
+not attest an APK installed through `adb install` under the local release key — so any
+App-Check-gated surface (sign-in, Firestore) is **unverifiable on sideloaded builds**. Crashlytics
+still uploads, because it does not require attestation. Auth and Firestore therefore remain
+unverified until the app is exercised through a Play-signed build (internal testing track or a
+Play-delivered update); do not read a sideloaded 403 as a product bug, and do not read this Crashlytics
+result as evidence that the rest of Firebase works.
+
+**Clean-up.** The probe APK was replaced by a probe-free release build from `478cd2e` — rebuilt,
+`adb install -r`, marker scanned as 0 occurrences inside `lib/arm64-v8a/libapp.so`, and
+`firstInstallTime` unchanged so the data survived — then the app was force-stopped. Leaving a probe
+build installed would have written a fake non-fatal on every launch and polluted the issue list.
+
+**How to repeat.** Add the probe, `flutter build apk --release`, `adb install -r`, watch
+`adb logcat | grep -i crashlytics`, and grep the log for
+`com.google.android.gms` vs `app.revanced.android.gms` so the next run states which Play services
+package answered instead of assuming microG. Then revert the probe *before* committing and rebuild.
+Expect an App Check 403 on the sideloaded build; that is the install path, not the SDK. Confirm the
+shipped binary is clean with
+`unzip -p build/app/outputs/flutter-apk/app-release.apk lib/arm64-v8a/libapp.so | strings | grep -c crashlytics_receipt_probe`
+(expect `0`), and finish with `adb shell am force-stop com.inkpebble.randomrecall`.
+
+
+## 22. Reminder delivery telemetry (2026-12-02)
+
+*Numbered from `develop` as it stands today; PR #56 (Crashlytics receipt verification) also adds a
+section, so the numbers may interleave when they land.*
+
+**Why.** Reminders are the only reason a lapsed user comes back, and the only reminder signal was
+`notification_tapped` — an *engagement* event that says nothing about whether the notification ever
+arrived. Without the delivery half, a fall in taps is indistinguishable from a fall in sends, and
+every OEM battery-manager bug gets diagnosed by anecdote. This session added the "asked for" and
+"actually fired" halves and tags all of it with the device vendor.
+
+**What is now logged** (all in `AnalyticsService`, all carrying `oem_family`):
+
+| Event | When | Key parameters |
+|---|---|---|
+| `reminder_scheduled` | once per slot, right after `zonedSchedule()` returns | `scheduled_at` (ISO 8601 local), `scheduled_hour_of_day`, `scheduled_day_of_week`, `minutes_from_now`, `slot_index`, `exact_scheduling` |
+| `reminder_shown` | on the next launch, for slots whose time has passed and that were not already reported | `scheduled_at`, `delay_seconds`, `still_in_tray`, `observed_hour_of_day` |
+| `notification_tapped` | where the tap arrives (`_onNotificationTapped`, `handleNotificationLaunch`) | `oem_family`, `question_id`, `delay_seconds` (scheduled → tap; `-1` when no mirror entry) |
+| `question_answered` | unchanged, now also tagged | `oem_family` added alongside `from_notification` |
+
+**Design decisions worth keeping.**
+
+- **No delivery callback exists.** `flutter_local_notifications` gives no "it fired" signal, so
+  `reminder_shown` is an *observation* pass (`NotificationService.logDeliveredReminders`, called from
+  `main.dart` after `cleanStaleMirrorEntries()` and before `handleNotificationLaunch()`). An entry
+  counts as delivered if the OS still holds the ID in the tray, or — on MIUI/HyperOS where
+  `getActiveNotifications()` always reads back empty — if it fired within the last 24 h. `delay_seconds`
+  is therefore an upper bound on lateness, not a stopwatch; treat a uniformly large value as
+  "observed late in the day", and read the tray-vs-clock split from `still_in_tray`.
+- **`still_in_tray: 0` is not a failure.** It means only "we inferred the fire from the clock". A real
+  non-delivery shows up as a scheduled slot with no `reminder_shown` *and* no tap — which is exactly
+  why `reminder_scheduled` is logged per slot rather than aggregated.
+- **`oem_family` is a coarse family, not `Build.MANUFACTURER`.** Raw strings are high-cardinality and
+  inconsistent (`Redmi`/`POCO` are Xiaomi, `realme`/`OnePlus` are OPPO). `oemFamilyFor` collapses them
+  onto eleven families plus `other`/`unknown` (`lib/core/notifications/reminder_telemetry.dart`), and
+  it is also set once as a user property so later reports can segment without re-reading the device.
+- **Tap logging moved out of the answer screen.** `NotificationQuestionScreen` used to call
+  `trackNotificationTapped()` after loading the question; that point has no notification ID, so no
+  intended fire time, and it also fired for reminders with no mirror entry. The event is now logged
+  where the response arrives (background tap and cold-start launch), the tap path stamps `shown_at` so
+  the startup pass will not count the same reminder twice, and the screen keeps only a comment
+  explaining why it no longer logs there. Test notifications still log nothing.
+- **`shown_at` lives in the existing `notif_schedule_mirror` JSON.** No new storage, no schema
+  migration; `cleanStaleMirrorEntries` and the preserved-delivered path already rewrite that list, so
+  the stamp travels with the entry.
+- **Capped at 25 reported deliveries per launch**, so a long absence cannot burst a hundred Analytics
+  events during cold start. The remainder are reported on following launches.
+
+**Verification.** `flutter analyze` clean, `dart format` clean, `flutter test` **113/113** (8 new tests
+in `test/core/notifications/reminder_telemetry_test.dart` cover the OEM mapping, sub-brands, unknown/
+missing manufactures, and the delay clamp/cap). **Not verified on a device** — the events are wired but
+no build was installed in this session, so end-to-end delivery in the Firebase console is unconfirmed
+and needs a release build plus DebugView.
+
+**Known gap.** `EnhancedMeasurement`/session context aside, GA4 keeps custom event parameters only when
+registered; `scheduled_at` is a free-string parameter, fine for BigQuery exports, but the GA4 UI shows
+it as a dimension only after registration. If the intent is to *chart* exact fire times in the console,
+register `scheduled_hour_of_day`/`scheduled_day_of_week` and use those.
+
+## 23. Release gate in CI, ARB parity, artifact naming (2026-12-03)
+
+**Why.** Three things could only fail late: the pre-tag checklist (`tools/preflight.py`, written in
+PR #54) had to be *remembered*; a missing `app_id.arb` key degraded silently to English; and the
+GitHub Release attached files with the wrong names. All three are now checked by CI or fixed outright.
+
+**1. Preflight runs on tags.** New `Release Preflight` job in `flutter-build.yml`, `needs: [build]`,
+with `Create GitHub Release` depending on it. It decodes `google-services.json` (the certificate check
+needs it), downloads the AAB artifact and runs
+`python3 tools/preflight.py --aab build/app-release.aab`.
+
+The awkward part: preflight compares `pubspec.yaml`'s `versionCode` against the newest `v*` tag and
+fails if that tag already exists — which is always true on a tag build. The job runs
+`git tag -d "$TAG_NAME"` in the runner's clone (after `git fetch --tags --force`) so it compares
+against the *previous* release. Local-only mutation, nothing remote touched. This is why the job is
+tag-only: on a PR the version is legitimately unchanged, so the check would always fail.
+
+**2. ARB parity (`tools/check_arb_parity.py`, runs in the analyze job on every PR).**
+`flutter gen-l10n` never fails on a missing translation, so the drift was invisible. The checker
+reports: keys missing in either direction, placeholder sets that differ per locale, empty strings,
+`TODO` markers, and `@key` metadata that declares placeholders the string does not use (informational:
+this file only annotates keys that take arguments, so bare strings are fine).
+
+Placeholders are found with a brace-depth scan, not a regex: `{count, plural, =0{No questions}}`
+contains prose that a flat `\{\w+` pattern reads as an argument named `No`. First draft did exactly
+that and produced two false positives (`categoryCountTotal`, `questionCountTotal`), plus a second one
+for `day{plural}` where a lookbehind rejected a real placeholder because it followed a letter. The
+depth scan handles both; verified against a deliberately broken copy of `app_id.arb` (missing key +
+changed placeholder → exit 1).
+
+**3. Release assets are renamed now.** `gh release create "file#label"` sets a *display label*; the
+downloaded file kept its original name, so users got `app-release.apk` while the release page and
+`CI_CD_SETUP.md` both said `RandomRecall-vX.Y.Z.apk`. The job now `mv`s the files first. Also dropped
+the stale claim that a debug APK is attached (it is not — debug builds are local).
+
+**Verification.** `python3 tools/check_arb_parity.py` → exit 0, 471 messages in each locale; the
+negative test → exit 1 with the expected failures. `python3 tools/preflight.py` locally: 4/6 PASS, and
+the two failures are the *expected* ones on an already-tagged tree (`versionCode 57`, `tag v0.14.4
+exists`) — exactly what the CI tag-deletion step exists to avoid. Workflow YAML parses and the job
+graph is `analyze → test → build → preflight → release`.
+
+**Not verified (as merged in #58).** The preflight job has never run on GitHub — it only executed on a
+`v*` tag, and no tag was cut here.
+
+
+## 23a. Preflight dry run (2026-12-03, follow-up to §23)
+
+**Why.** §23 shipped a job with no way to run it: `Release Preflight` was tag-gated, so the one part
+of that change nobody had ever observed was the part that can block a release. A wrong artifact
+name, a missing AAB, a `git tag -d` typo or a broken `--aab` path would all surface for the first
+time mid-release.
+
+**How it can run early now.** Two triggers in `flutter-build.yml`:
+
+1. `workflow_dispatch` — Actions → *Flutter Build & Test* → *Run workflow*. GitHub only renders that
+   button for workflows on the **default branch (`main`)**, so it appears after this lands on `main`.
+2. **`pull_request` + `labeled`**, gated on the PR label `preflight-dry-run`. Works on any PR
+   immediately (this one), which is why it exists: the dispatch button alone could not be tested in
+   the PR that adds it.
+
+The `build` job gained a job-level `env.RELEASE_ARTIFACTS` (tag OR dispatch OR the label) and the
+five release-artifact steps now test `env.RELEASE_ARTIFACTS == 'true'` instead of
+`startsWith(github.ref, 'refs/tags/v')`. **`Install release signing keys` stays tag-only** on purpose:
+`build.gradle.kts` already falls back to the debug signing config when `key.properties` is absent, so
+a dry-run AAB builds without the keystore and is debug-signed. Preflight checks `.so` alignment and
+store copy, never the signature — but a dry-run AAB must never be uploaded to Play.
+
+**`tools/preflight.py --dry-run`.** Two of the six checks can only pass on a real tag: *versionCode
+higher than the last release* and *tag `vX.Y.Z` is not already taken*. `Report.add(...,
+tag_dependent=True)` renders those as `INFO` (not counted as failures) when `--dry-run` is set; the
+other four still fail. The CI step picks the mode from `$GITHUB_REF`: `refs/tags/*` → tag mode with
+the tag hidden; anything else → `--dry-run`. Without this, a dispatch on `develop` (version 0.14.4+57
+vs tag `v0.14.4`) would fail immediately, which is a correct *gate* and a useless *smoke test*.
+
+**Verified locally** on the existing `build/app/outputs/flutter-apk/app-release.apk`:
+
+```
+--dry-run  → exit 0   INFO versionCode 57 … / INFO tag v0.14.4 already exists
+                      PASS 4 certificate hashes · PASS serverClientId · PASS 10 libs 16 KB · PASS store copy
+(default)  → exit 1   2 of 6 checks failed — do not tag yet.
+```
+
+and the workflow YAML parses with `on: [push, pull_request, workflow_dispatch]` and jobs
+`analyze → test → build → preflight → release`.
+
+**First real run (PR #58, run 47036862665).** The `preflight-dry-run` label fired a
+`pull_request`/`labeled` run, `Release Preflight` executed for the first time and passed:
+
+```
+##[notice]Dry run — tag-only checks are reported as INFO.
+Random Recall — release preflight (com.inkpebble.randomrecall · version 0.14.4+57 · dry run)
+  INFO  versionCode 57 (from 0.14.4+57)
+  INFO  tag v0.14.4 already exists
+  PASS  4 certificate hashes registered (3 required)
+  PASS  serverClientId matches a web OAuth client in google-services.json
+  PASS  12 64-bit libraries in app-release.aab
+  PASS  Play character limits
+Dry run: 4 checks passed, 2 tag-only check(s) reported as INFO — no gate applied.
+```
+
+That confirms the artifact path (`download-artifact` → `build/app-release.aab`), the
+`google-services.json` decode from the secret, and the `case "$GITHUB_REF"` branch. The same PR's
+push-triggered run 47036838797 (queued before the label existed) shows `Release Preflight: skipped`,
+which is the gate behaving correctly — the job only appears when it is asked for or on a tag.
+
+**Still unobserved:** the manual `workflow_dispatch` button (GitHub only offers it once this workflow
+is on `main`) and the real tag path with `git tag -d` + the release jobs.
+
+## 24. Scheduler determinism tests + the DST window bug (2026-12-03)
+
+Sections 19–23a cover the same day's work and were merged just before this one (PRs #53–#58),
+so this section is §24 rather than the §22 it was written as.
 
 **What was added.** `test/core/notifications/notification_scheduler_determinism_test.dart` — 14 tests
 over `NotificationScheduler.computeSlots` and the two helpers in
