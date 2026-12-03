@@ -588,3 +588,110 @@ App signing key certificate, all of them). Register every certificate the Consol
 blocks were rewritten to be user-facing and keyword-aware; the paste-ready message for Tama —
 three text blocks plus the "Manage store presence" ask — is `store/TAMA-MESSAGE-0.14.4.md`, generated
 from `store/PLAY_STORE_LISTING.md` and `store/RELEASE_NOTES.md`.
+
+## 21. Release gate in CI, ARB parity, artifact naming (2026-12-03)
+
+**Why.** Three things could only fail late: the pre-tag checklist (`tools/preflight.py`, written in
+PR #54) had to be *remembered*; a missing `app_id.arb` key degraded silently to English; and the
+GitHub Release attached files with the wrong names. All three are now checked by CI or fixed outright.
+
+**1. Preflight runs on tags.** New `Release Preflight` job in `flutter-build.yml`, `needs: [build]`,
+with `Create GitHub Release` depending on it. It decodes `google-services.json` (the certificate check
+needs it), downloads the AAB artifact and runs
+`python3 tools/preflight.py --aab build/app-release.aab`.
+
+The awkward part: preflight compares `pubspec.yaml`'s `versionCode` against the newest `v*` tag and
+fails if that tag already exists — which is always true on a tag build. The job runs
+`git tag -d "$TAG_NAME"` in the runner's clone (after `git fetch --tags --force`) so it compares
+against the *previous* release. Local-only mutation, nothing remote touched. This is why the job is
+tag-only: on a PR the version is legitimately unchanged, so the check would always fail.
+
+**2. ARB parity (`tools/check_arb_parity.py`, runs in the analyze job on every PR).**
+`flutter gen-l10n` never fails on a missing translation, so the drift was invisible. The checker
+reports: keys missing in either direction, placeholder sets that differ per locale, empty strings,
+`TODO` markers, and `@key` metadata that declares placeholders the string does not use (informational:
+this file only annotates keys that take arguments, so bare strings are fine).
+
+Placeholders are found with a brace-depth scan, not a regex: `{count, plural, =0{No questions}}`
+contains prose that a flat `\{\w+` pattern reads as an argument named `No`. First draft did exactly
+that and produced two false positives (`categoryCountTotal`, `questionCountTotal`), plus a second one
+for `day{plural}` where a lookbehind rejected a real placeholder because it followed a letter. The
+depth scan handles both; verified against a deliberately broken copy of `app_id.arb` (missing key +
+changed placeholder → exit 1).
+
+**3. Release assets are renamed now.** `gh release create "file#label"` sets a *display label*; the
+downloaded file kept its original name, so users got `app-release.apk` while the release page and
+`CI_CD_SETUP.md` both said `RandomRecall-vX.Y.Z.apk`. The job now `mv`s the files first. Also dropped
+the stale claim that a debug APK is attached (it is not — debug builds are local).
+
+**Verification.** `python3 tools/check_arb_parity.py` → exit 0, 471 messages in each locale; the
+negative test → exit 1 with the expected failures. `python3 tools/preflight.py` locally: 4/6 PASS, and
+the two failures are the *expected* ones on an already-tagged tree (`versionCode 57`, `tag v0.14.4
+exists`) — exactly what the CI tag-deletion step exists to avoid. Workflow YAML parses and the job
+graph is `analyze → test → build → preflight → release`.
+
+**Not verified (as merged in #58).** The preflight job has never run on GitHub — it only executed on a
+`v*` tag, and no tag was cut here.
+
+## 21a. Preflight dry run (2026-12-03, follow-up to §21)
+
+**Why.** §21 shipped a job with no way to run it: `Release Preflight` was tag-gated, so the one part
+of that change nobody had ever observed was the part that can block a release. A wrong artifact
+name, a missing AAB, a `git tag -d` typo or a broken `--aab` path would all surface for the first
+time mid-release.
+
+**How it can run early now.** Two triggers in `flutter-build.yml`:
+
+1. `workflow_dispatch` — Actions → *Flutter Build & Test* → *Run workflow*. GitHub only renders that
+   button for workflows on the **default branch (`main`)**, so it appears after this lands on `main`.
+2. **`pull_request` + `labeled`**, gated on the PR label `preflight-dry-run`. Works on any PR
+   immediately (this one), which is why it exists: the dispatch button alone could not be tested in
+   the PR that adds it.
+
+The `build` job gained a job-level `env.RELEASE_ARTIFACTS` (tag OR dispatch OR the label) and the
+five release-artifact steps now test `env.RELEASE_ARTIFACTS == 'true'` instead of
+`startsWith(github.ref, 'refs/tags/v')`. **`Install release signing keys` stays tag-only** on purpose:
+`build.gradle.kts` already falls back to the debug signing config when `key.properties` is absent, so
+a dry-run AAB builds without the keystore and is debug-signed. Preflight checks `.so` alignment and
+store copy, never the signature — but a dry-run AAB must never be uploaded to Play.
+
+**`tools/preflight.py --dry-run`.** Two of the six checks can only pass on a real tag: *versionCode
+higher than the last release* and *tag `vX.Y.Z` is not already taken*. `Report.add(...,
+tag_dependent=True)` renders those as `INFO` (not counted as failures) when `--dry-run` is set; the
+other four still fail. The CI step picks the mode from `$GITHUB_REF`: `refs/tags/*` → tag mode with
+the tag hidden; anything else → `--dry-run`. Without this, a dispatch on `develop` (version 0.14.4+57
+vs tag `v0.14.4`) would fail immediately, which is a correct *gate* and a useless *smoke test*.
+
+**Verified locally** on the existing `build/app/outputs/flutter-apk/app-release.apk`:
+
+```
+--dry-run  → exit 0   INFO versionCode 57 … / INFO tag v0.14.4 already exists
+                      PASS 4 certificate hashes · PASS serverClientId · PASS 10 libs 16 KB · PASS store copy
+(default)  → exit 1   2 of 6 checks failed — do not tag yet.
+```
+
+and the workflow YAML parses with `on: [push, pull_request, workflow_dispatch]` and jobs
+`analyze → test → build → preflight → release`.
+
+**First real run (PR #58, run 47036862665).** The `preflight-dry-run` label fired a
+`pull_request`/`labeled` run, `Release Preflight` executed for the first time and passed:
+
+```
+##[notice]Dry run — tag-only checks are reported as INFO.
+Random Recall — release preflight (com.inkpebble.randomrecall · version 0.14.4+57 · dry run)
+  INFO  versionCode 57 (from 0.14.4+57)
+  INFO  tag v0.14.4 already exists
+  PASS  4 certificate hashes registered (3 required)
+  PASS  serverClientId matches a web OAuth client in google-services.json
+  PASS  12 64-bit libraries in app-release.aab
+  PASS  Play character limits
+Dry run: 4 checks passed, 2 tag-only check(s) reported as INFO — no gate applied.
+```
+
+That confirms the artifact path (`download-artifact` → `build/app-release.aab`), the
+`google-services.json` decode from the secret, and the `case "$GITHUB_REF"` branch. The same PR's
+push-triggered run 47036838797 (queued before the label existed) shows `Release Preflight: skipped`,
+which is the gate behaving correctly — the job only appears when it is asked for or on a tag.
+
+**Still unobserved:** the manual `workflow_dispatch` button (GitHub only offers it once this workflow
+is on `main`) and the real tag path with `git tag -d` + the release jobs.
