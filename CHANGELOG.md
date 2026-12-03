@@ -5,6 +5,18 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- **Reminders no longer land outside the hours you chose on the two daylight-saving days of the year.** On a spring-forward day the scheduler spaced slots across the wall-clock length of the window (a 1→4 window counted as three hours) while only two actually exist, so the jitter correction could not pull the last slot back inside it — a 1→4 window produced an 04:14 reminder. The window is now measured in real minutes from its own start and end instants, and any slot that still falls outside `[start, end)` is dropped instead of scheduled. On the fall-back day the extra hour is included, so the repeated 01:xx wall clocks stay distinct alarms rather than colliding on one instant.
+- **A window with no length no longer schedules a reminder a minute before it opens.** `startHour == endHour` (already rejected in the schedule screen, but reachable from stale preferences) spaced zero minutes and jittered the single slot backwards — 08:59 for a 9→9 window. It now schedules nothing for that day.
+- **The inexact-alarm fallback is one tested decision instead of an inline ternary.** The OS alarm mode comes from `chooseScheduleMode()`, and the "is this slot still worth registering" rule from `isSlotStillSchedulable()`, both in `lib/core/notifications/schedule_mode.dart` — pure functions, assertable without a platform channel.
+
+### Added
+- **Determinism tests for the notification scheduler** (`test/core/notifications/notification_scheduler_determinism_test.dart`, 14 tests): spring-forward and fall-back days in `America/New_York`, a timezone switch that must re-anchor the window instead of reusing stale wall times, hour-window edges (degenerate, exact boundaries, overnight), and the inexact fallback (mode selection plus the two-minute registration buffer). Both bugs above fail these tests on the pre-fix code: the 1→4 window yields `04:14`, and the 9→9 window yields slots.
+
+---
+
 ## [0.14.4] — 2026-11-25
 
 ### Fixed
