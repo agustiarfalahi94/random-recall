@@ -23,6 +23,12 @@ phone, or from a user report:
 Usage:
     python3 tools/preflight.py
     python3 tools/preflight.py --aab build/app/outputs/bundle/release/app-release.aab
+    python3 tools/preflight.py --aab build/app-release.aab --dry-run
+
+`--dry-run` reports the two tag-dependent checks (versionCode higher than the
+last release, tag not already taken) as INFO instead of failing, so the same
+gate can be exercised on a branch or a manual CI run where no tag exists yet.
+Everything else still fails as it would on a release.
 
 Exit code 0 = safe to tag, 1 = at least one FAIL.
 """
@@ -76,12 +82,32 @@ DEFAULT_BUNDLES = (
 class Report:
     """Collects PASS/FAIL lines so the whole gate runs before it exits."""
 
-    def __init__(self) -> None:
-        self.rows: list[tuple[str, bool, str, str]] = []
+    def __init__(self, dry_run: bool = False) -> None:
+        self.rows: list[tuple[str, str, str, str]] = []
         self.failures = 0
+        self.infos = 0
+        self.dry_run = dry_run
 
-    def add(self, group: str, ok: bool, title: str, detail: str = "") -> None:
-        self.rows.append((group, ok, title, detail))
+    def add(
+        self,
+        group: str,
+        ok: bool,
+        title: str,
+        detail: str = "",
+        tag_dependent: bool = False,
+    ) -> None:
+        """Record one check.
+
+        [tag_dependent] marks a check that can only pass on a real `v*` tag
+        build — the versionCode bump and the "this tag is already taken" test.
+        In a dry run they are reported as INFO rather than failing, which is
+        what lets the gate run before the version has been cut.
+        """
+        if self.dry_run and tag_dependent and not ok:
+            self.rows.append((group, "INFO", title, detail))
+            self.infos += 1
+            return
+        self.rows.append((group, "PASS" if ok else "FAIL", title, detail))
         if not ok:
             self.failures += 1
 
@@ -89,11 +115,11 @@ class Report:
         print(header)
         print("-" * 78)
         group = None
-        for current, ok, title, detail in self.rows:
+        for current, status, title, detail in self.rows:
             if current != group:
                 print()
                 group = current
-            print(f"  {'PASS' if ok else 'FAIL'}  {title}")
+            print(f"  {status:<4}  {title}")
             if detail:
                 print(f"        {detail}")
         print()
@@ -101,6 +127,11 @@ class Report:
         total = len(self.rows)
         if self.failures:
             print(f"{self.failures} of {total} checks failed — do not tag yet.")
+        elif self.infos:
+            print(
+                f"Dry run: {total - self.infos} checks passed, {self.infos} "
+                "tag-only check(s) reported as INFO — no gate applied."
+            )
         else:
             print(f"All {total} checks passed — safe to tag.")
 
@@ -159,6 +190,7 @@ def check_version(report: Report) -> tuple[str, int] | None:
             "no previous `v*` tag to compare against",
             "fetch tags first (`git fetch --tags`) — without the last tag there "
             "is no evidence this versionCode is unused",
+            tag_dependent=True,
         )
         return version, build
 
@@ -169,6 +201,7 @@ def check_version(report: Report) -> tuple[str, int] | None:
         f"versionCode {build} (from {version}+{build})",
         f"last release tag {tag} carries versionCode {previous_build}"
         + ("" if build > previous_build else " — bump the build number"),
+        tag_dependent=True,
     )
 
     if git("tag", "--list", f"v{version}"):
@@ -178,6 +211,7 @@ def check_version(report: Report) -> tuple[str, int] | None:
             f"tag v{version} already exists",
             "re-tagging an existing version makes the release page ambiguous; "
             "cut a new version instead",
+            tag_dependent=True,
         )
     return version, build
 
@@ -455,16 +489,23 @@ def main() -> int:
         type=Path,
         help="bundle or APK to inspect instead of the default build output",
     )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="report the tag-dependent checks (versionCode bump, re-tag) as "
+        "INFO instead of failing — for exercising the gate before a tag exists",
+    )
     args = parser.parse_args()
 
-    report = Report()
+    report = Report(dry_run=args.dry_run)
     version = check_version(report)
     check_certificates(report)
     check_alignment(report, args.aab)
     check_store_copy(report, version[0] if version else None)
 
     label = f"version {version[0]}+{version[1]}" if version else "version unreadable"
-    report.print(f"{APP_NAME} — release preflight ({PACKAGE} · {label})")
+    suffix = " · dry run" if args.dry_run else ""
+    report.print(f"{APP_NAME} — release preflight ({PACKAGE} · {label}{suffix})")
     return 1 if report.failures else 0
 
 
