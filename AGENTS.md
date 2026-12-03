@@ -12,6 +12,7 @@
 - **`develop` and `main` are both ruleset-protected** — a direct `git push` to either is rejected. Every change lands through a PR.
 - Feature/fix work: branch off `develop` → PR into `develop`.
 - Release: branch `release/X.Y.Z` → PR into `main` → merge → annotated tag `vX.Y.Z` → push tag. Then PR the same branch back into `develop` (the merge does not carry over by itself).
+- **`main` must already contain every fix before anything is uploaded to Play.** The release PR (`release/X.Y.Z` ← `develop`) is what puts them there: merge it into `main`, tag that commit, and build the upload AAB from it. Never upload an AAB built from `develop` or a feature branch that `main` does not contain — the store build would disagree with the repository, and any hotfix would have to be replayed twice.
 - CI runs on `v*` tags and on PRs only — a plain branch push builds nothing. A PR labelled `preflight-dry-run` (or a manual run from the Actions tab, once the workflow is on `main`) also builds the release AAB and runs `tools/preflight.py --dry-run`, so the release gate can be tested without a tag.
 - CI is strict: `flutter analyze` (0 issues required), format check, en/id ARB parity (`tools/check_arb_parity.py`), the full test suite, debug APK compile check, and on a `v*` tag `tools/preflight.py` as a release gate plus a release APK **and** release AAB attached to a GitHub Release (the AAB is the Play upload artifact).
 
@@ -60,6 +61,12 @@ and stop it as soon as they are done.
 
 A PR whose code is ahead of its documentation is not finished.
 
+`store/RELEASE_NOTES.md` (Play's "What's new") is the user-facing sibling of `CHANGELOG.md`: it
+carries the plain-language "what this means" of the **most impactful** user-visible fix in each
+release, one idea per paragraph, within Play's 500-character limit per language (en + id). Reuse
+the non-technical wording from the report template in "How to report to the user" — no build
+jargon, no file names, no test counts.
+
 ## Constraints
 
 - Do NOT weaken security: Firestore rules, App Check (Play Integrity in release), keystore files.
@@ -73,23 +80,30 @@ A PR whose code is ahead of its documentation is not finished.
 
 The user is a solo mobile developer, not a release engineer. Long unfiltered status dumps,
 re-listing the same open items, or narrating tool calls make it impossible for them to tell what
-is done and what they must do. Every substantial answer must follow this shape:
+is done and what they must do. **Every** substantial answer uses this template, in this order —
+it is the default, not a special case for reports:
 
-1. **State first, three lines max.** What exists right now, what has already happened, what is
-   still pending. Say explicitly when *nothing* external happened yet ("not uploaded", "not
-   committed") — the user otherwise assumes the worst or the opposite.
-2. **Split ownership with a table**, never a mixed list:
+1. **State first, three lines max.** `In progress:` / `Landed:` / `Waiting on you:` — what exists
+   right now, what already happened, what is still pending.
+2. **What I did, and what it means.** One short block per work item, three layers each:
+   - the change, plain enough to follow without reading the diff;
+   - *what it means non-technically* — the consequence for a person using the app, no build jargon;
+   - *what it improves* — the concrete thing that gets better or stops going wrong.
+   Numbers where they exist (tests, files, minutes). Never narrate individual tool calls.
+3. **Ownership table**, never a mixed list:
    - **Mine** — things the agent can do alone, *waiting only for a go-ahead*.
    - **Yours** — things only the user can do (accounts, credentials, legal details, uploads).
    - Each row gets a one-line **Why it matters** — the concrete consequence of getting it wrong,
      not a description of the step.
-3. **Separate the finish lines.** Distinguish "uploadable today" from "live on Play". Most
-   confusion came from mixing them.
-4. **End with exactly one decision** the user can answer in a few words, with the literal reply
-   options (e.g. `A, commit it` / `B`). No open-ended questions.
-5. Prioritise: block-upload items first, then block-launch, then nice-to-have. Never present a
+4. **Shipping status once, one line.** Say whether the work is uploadable or live, then move on.
+   The user knows the pipeline (fix → `develop` → release PR → `main` → Play); do not remind them
+   that local work is not in users' hands yet, do not repeat it later in the same answer, and
+   never frame it as a warning.
+5. **End with exactly one decision** the user can answer in a few words, with the literal reply
+   options (e.g. `A, merge it` / `B`). No open-ended questions.
+6. Prioritise: block-upload items first, then block-launch, then nice-to-have. Never present a
    flat 13-item checklist.
-6. No hedging loops. If the same topic comes up twice, give the decision, not another survey.
+7. No hedging loops. If the same topic comes up twice, give the decision, not another survey.
 
 Keep it short, decision-dense, and diffable against the previous answer so the user can see what
 changed since they last read it.

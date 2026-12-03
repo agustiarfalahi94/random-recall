@@ -970,3 +970,28 @@ require eight consecutive days starting today with no gap and no repeat: 00:30 o
 (fall-back eve) and 23:30 on 7 Mar 2026 (spring-forward eve). On the previous code they fail with
 `days covered: [10-31 … 11-06]` (Nov 1 twice, Nov 7 missing) and `Actual: DateTime:<2026-03-09>`
 (Mar 8 skipped); with the fix, 16/16 and the suite at 133/133.
+
+## 25. Reporting template, Play notes draft, `main` before Play (2026-12-03)
+
+Four process rules the user asked for after the post-release summary, all now written down rather
+than remembered:
+
+1. **The report shape is the default.** `AGENTS.md` → "How to report to the user" now carries the
+   exact template used for the post-release summary: state first (three lines), then one block per
+   work item with *the change* / *what it means non-technically* / *what it improves*, then the
+   Mine–Yours table with "Why it matters", then one decision with literal reply options.
+2. **Stop repeating the shipping status.** The old rule told the agent to announce "not uploaded"
+   in every answer. The user already knows the pipeline is fix → `develop` → release PR → `main` →
+   Play; repeating it reads as a warning. It is stated once, in one line, then dropped.
+3. **Play "What's new" gets the impactful item, in plain language.** `store/RELEASE_NOTES.md` now
+   holds a DRAFT `0.15.0` block (en + id) covering the reminder clock-change fix and the Google
+   sign-in error reporting, written from the non-technical layer of the summary. The preflight
+   store check only reads the section for the version being tagged, so an unshipped draft block
+   cannot break a release gate — and `AGENTS.md` says it is never pasted until `pubspec.yaml`
+   carries that version.
+4. **`main` carries every fix before an upload.** `AGENTS.md` Git flow and
+   `CI_CD_SETUP.md` → Pre-release checklist now state it explicitly: merge the `release/X.Y.Z` PR
+   into `main`, tag that commit, build the AAB from it, never upload from `develop` or a feature
+   branch.
+
+Docs-only change: no `lib/` or `test/` file touched, version stays `0.14.4+57`.

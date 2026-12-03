@@ -89,6 +89,9 @@ Added 2026-08-06 (plugin replaced 2026-11-25, see `docs/SESSION_NOTES.md` §16):
 - **Firestore rules: 100 KB/document write cap** — deploy via `firebase deploy --only firestore:rules`.
 
 ### Pre-release checklist
+- ⬜ **`main` contains every fix being shipped** — merge the `release/X.Y.Z` PR into `main` first,
+  tag that commit, and build the upload AAB from it. Nothing is uploaded from `develop` or a
+  feature branch: the store build and the repository must be the same code.
 - ✅ **Ads are enabled** (`kAdsEnabled = true`, v0.13.21+52).
 - ⬜ **Real AdMob IDs**: fill in `appId`, `bannerAdUnitId` and `interstitialAdUnitId` in `lib/core/ads/ad_config.dart` — that is the only edit. The manifest `APPLICATION_ID` meta-data is now a `${admobAppId}` placeholder injected by `android/app/build.gradle.kts` from that file (debug builds always get Google's sample App ID), so do not hard-code it in `AndroidManifest.xml`. Publish a consent message in AdMob → Privacy & messaging at the same time, otherwise the UMP form (and the Settings → Ad privacy row) never appears.
 - ✅ Deploy the updated `firestore.rules` — done 2026-08-06.
