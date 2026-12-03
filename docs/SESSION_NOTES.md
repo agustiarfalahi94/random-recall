@@ -105,7 +105,7 @@ and verify everything on the code side and walk the user through the console ste
 
 ### A. Agent-side (code/CI — do these when asked to "prepare release")
 
-1. **Run the full validation**: `flutter analyze` (0 issues), `dart format --set-exit-if-changed lib/ test/`, `flutter test` (105/105).
+1. **Run the full validation**: `flutter analyze` (0 issues), `dart format --set-exit-if-changed lib/ test/`, `flutter test` (133/133).
 2. **Bump version** in `pubspec.yaml` (e.g. `0.13.19+50`) + add a `CHANGELOG.md` entry for it.
 3. **Build the release AAB locally** and verify it compiles + is obfuscated:
    ```bash
@@ -970,3 +970,60 @@ require eight consecutive days starting today with no gap and no repeat: 00:30 o
 (fall-back eve) and 23:30 on 7 Mar 2026 (spring-forward eve). On the previous code they fail with
 `days covered: [10-31 … 11-06]` (Nov 1 twice, Nov 7 missing) and `Actual: DateTime:<2026-03-09>`
 (Mar 8 skipped); with the fix, 16/16 and the suite at 133/133.
+
+## 25. Reporting template, Play notes draft, `main` before Play (2026-12-03)
+
+Four process rules the user asked for after the post-release summary, plus the version decision,
+all now written down rather than remembered:
+
+1. **The report shape is the default.** `AGENTS.md` → "How to report to the user" now carries the
+   exact template used for the post-release summary: state first (three lines), then one block per
+   work item with *the change* / *what it means non-technically* / *what it improves*, then the
+   Mine–Yours table with "Why it matters", then one decision with literal reply options.
+2. **Stop repeating the shipping status.** The old rule told the agent to announce "not uploaded"
+   in every answer. The user already knows the pipeline is fix → `develop` → release PR → `main` →
+   Play; repeating it reads as a warning. It is stated once, in one line, then dropped.
+3. **Play "What's new" gets the impactful item, in plain language.** `store/RELEASE_NOTES.md` now
+   holds a DRAFT `1.1.1 (58)` block (en + id) covering the reminder clock-change fix and the Google
+   sign-in error reporting, written from the non-technical layer of the summary. The preflight
+   store check only reads the section for the version being tagged, so an unshipped draft block
+   cannot break a release gate — and `AGENTS.md` says it is never pasted until `pubspec.yaml`
+   carries that version.
+4. **`main` carries every fix before an upload.** `AGENTS.md` Git flow and
+   `CI_CD_SETUP.md` → Pre-release checklist now state it explicitly: merge the `release/X.Y.Z` PR
+   into `main`, tag that commit, build the AAB from it, never upload from `develop` or a feature
+   branch.
+
+5. **The next version is `1.1.1+58`, not `0.15.0`.** The user chose a deliberate scheme: the major
+   number becomes `1` because the app is live on Play for real users, the minor `1` marks the major
+   fix (Google Sign-In and cloud backup working again), and the patch `1` covers the minor fixes and
+   stability work bundled with it — the reminder DST/calendar-day fix, the sign-out ad-banner fix,
+   reminder telemetry and the sturdier sign-in error reporting. `pubspec.yaml`, the `AGENTS.md`
+   version line and the release-notes heading all say `1.1.1` so preflight reads one version
+   everywhere. The scheme is written into `AGENTS.md` → Project so later bumps follow it.
+
+No `lib/` or `test/` file touched in §25's docs work; only `pubspec.yaml` moved (`0.14.4+57` →
+`1.1.1+58`), and `preflight --dry-run` confirms versionCode 58 > the `v0.14.4` tag.
+
+6. **`CHANGELOG.md` carries `## [1.1.1] — 2026-12-03`, and `[Unreleased]` is empty again.** The whole
+   1.1.1 body (telemetry, preflight gate, sign-in error reporting, ARB parity check, determinism
+   tests, DST window + calendar-day fixes, settings-sheet banner fix, release-asset rename) was
+   under `[Unreleased]`, so the release PR would have had to re-sort 30 bullets at the last moment.
+   The heading was inserted above the existing bullets and nothing else moved, so preflight still
+   reads the `1.1.1` store block (324 / 339 characters) and all five checks pass on the bumped tree.
+7. **`store/TAMA-MESSAGE-1.1.1.md` is the paste-ready hand-off for the upload.** Same two-language
+   shape as `TAMA-MESSAGE-0.14.4.md`, but this one is a real upload: the AAB is the
+   `RandomRecall-v1.1.1.aab` asset on the `v1.1.1` GitHub Release, so the store build is the commit
+   `main` points at. Blocks are copied verbatim from `store/PLAY_STORE_LISTING.md` and
+   `store/RELEASE_NOTES.md` and were checked mechanically (each block appears exactly twice — once
+   per language version — in the message). The listing text is flagged "check only" because it has
+   not changed since 0.14.4; only the release notes and the upload steps are new work for Tama.
+
+8. **The 1.1.1 "What's new" copy was rewritten to say only what `CHANGELOG.md` documents.** The first
+   draft claimed a reminder could "land an hour early" and blamed "flying to another time zone";
+   neither is in the changelog. §24 documents a slot landing *outside the chosen hours* (04:14 in a
+   1→4 window, 08:59 in a 9→9 window); §24a documents a skipped or repeated **day** (Mar 8 never
+   scheduled, Nov 7 dropped, Nov 1 twice). The timezone switch is covered by a test asserting the
+   window re-anchors — a guarantee, not a fixed bug. Sign-in changed from "sturdier" to "clearer",
+   because the change is failure *reporting*, not reliability. Blocks are now 324 (en) / 339 (id)
+   characters; every literal that quoted 306 / 353 was regenerated from the block itself.

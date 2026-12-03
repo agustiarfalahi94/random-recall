@@ -1,7 +1,39 @@
 # Release notes ("What's new" in the Play Console)
 
 Play limits this to 500 characters per language. Paste the block for the version being
-uploaded; the top block always matches the version currently in `pubspec.yaml`.
+uploaded; the block matching the version in `pubspec.yaml` is the one that ships. A block marked
+DRAFT is written ahead of the bump and is never pasted until `pubspec.yaml` carries that version.
+
+Only the most impactful user-visible change of a release goes here, in plain language: no file
+names, no test counts, no build jargon.
+
+---
+
+## 1.1.1 (58) — DRAFT, not uploaded
+
+> Written 2026-12-03. `pubspec.yaml` already reads `1.1.1+58`; do not paste this into the Play
+> Console until the `release/1.1.1` PR has merged into `main` and the AAB is built from that commit.
+
+**en-US**
+
+```
+Reminders now appear on the day you picked, even when the clocks change. Around a daylight-saving
+switch, a reminder could land outside the hours you chose, or a day of the week could be
+skipped or repeated — that is fixed.
+
+Google sign-in is clearer too: if it fails, the app now tells you why instead of stopping silently.
+```
+
+**id-ID**
+
+```
+Pengingat kini muncul di hari yang kamu pilih, bahkan saat jam berubah. Saat pergantian waktu
+musim panas, pengingat bisa muncul di luar jam yang kamu pilih, atau satu hari bisa terlewat
+atau dobel — itu sudah diperbaiki.
+
+Masuk dengan Google juga lebih jelas: kalau gagal, aplikasi kini memberi tahu penyebabnya, tidak
+berhenti diam-diam.
+```
 
 ---
 
