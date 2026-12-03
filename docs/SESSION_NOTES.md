@@ -589,6 +589,75 @@ blocks were rewritten to be user-facing and keyword-aware; the paste-ready messa
 three text blocks plus the "Manage store presence" ask — is `store/TAMA-MESSAGE-0.14.4.md`, generated
 from `store/PLAY_STORE_LISTING.md` and `store/RELEASE_NOTES.md`.
 
+## 19. Crashlytics release-build receipt probe (2026-12-02)
+
+*Numbered from `develop` as it stands today; PRs #53–#55 add sections of their own, so the numbers
+may interleave when they land.*
+
+**Why.** The Crashlytics stack was upgraded (`firebase_crashlytics` 5.2.7 → Crashlytics 20.1.0) and
+`lib/main.dart` only enables collection outside debug (`setCrashlyticsCollectionEnabled(!kDebugMode)`).
+The `sign_in_failed` non-fatal added on the telemetry branch is only worth anything if a *release*
+build actually reaches the backend, so this was tested rather than assumed.
+
+**Method.** A temporary probe in `lib/main.dart`, deliberately never committed: a release-only
+`FirebaseCrashlytics.instance.recordError(...)` carrying marker `crashlytics_receipt_probe_20261202`
+and reason `crashlytics_receipt_probe`. Then `flutter build apk --release` (66 MB), `adb install -r` on
+the ADVAN XTab (`model:8004`, Android 13 / SDK 33, arm64-v8a). The local release key from
+`android/key.properties` signed it, so the update went in place and kept app data. The probe was
+reverted with `git checkout -- lib/main.dart`; no probe code exists in any commit.
+
+**What the release build showed.**
+
+- Crashlytics 20.1.0 initialised, settings reporting `collect_reports: true` and
+  `collect_logged_exceptions: true`.
+- logcat: `I flutter : CRASHLYTICS_PROBE: non-fatal recorded`.
+- The SDK's transport POSTed to
+  `https://crashlyticsreports-pa.googleapis.com/v1/firelog/legacy/batchlog` → **HTTP 200**; a second
+  request to `firebaselogging-pa.googleapis.com` also returned 200.
+
+**The run was repeated on stock GMS.** The first pass was recorded without checking which Play
+services package the app actually binds, and the XTab has *both* ReVanced microG
+(`app.revanced.android.gms`) *and* stock Play services (`com.google.android.gms` 26.45.31, enabled)
+installed, with both signed-in accounts (`type=com.google` and `type=app.revanced`)
+`agustiarfalahi94@gmail.com`. A second probe (`stock_gms_receipt_probe_20261202`, reason
+`stock_gms_receipt_probe`) built and installed the same way at 20:53–20:54 showed the batchlog POST
+returning **200** at 20:53:30, a second POST to `firebaselogging-pa.googleapis.com` at 20:54:22, and a
+call stack resolving through
+`com.google.android.gms.dynamite_cronetdynamite@264531029` — i.e. the unpatched app talks to
+**stock GMS**, not microG. The App Check 403 recorded below comes from the same run.
+
+**What that proves, and what it does not.** A 200 means Google accepted the upload: the release
+build's Crashlytics path (init → recording → transport → authenticated endpoint) is live, and a
+non-fatal from a release install is no longer a guess. It is *not* proof that the issue is visible in
+the console — grouping and display are server-side and can lag (up to ~24 h for a first signature).
+Reading the console needs the user's Google session, so that check is theirs; when it is read, the
+issue must be matched on the marker in the stack rather than the title (a bare `Exception` groups as
+`Non-fatal Exception`), on version `0.14.4 (57)`, on device `ADVAN_XTAB`, first seen ~10:51–10:55.
+
+**Caveat — sideloaded builds fail App Check with 403.** The same stock-GMS run logged
+`firebase_app_check/unknown`: HTTP **403**, `body: App attestation failed.` The app uses
+`AndroidPlayIntegrityProvider()` (no debug fallback outside `kDebugMode`), and Play Integrity will
+not attest an APK installed through `adb install` under the local release key — so any
+App-Check-gated surface (sign-in, Firestore) is **unverifiable on sideloaded builds**. Crashlytics
+still uploads, because it does not require attestation. Auth and Firestore therefore remain
+unverified until the app is exercised through a Play-signed build (internal testing track or a
+Play-delivered update); do not read a sideloaded 403 as a product bug, and do not read this Crashlytics
+result as evidence that the rest of Firebase works.
+
+**Clean-up.** The probe APK was replaced by a probe-free release build from `478cd2e` — rebuilt,
+`adb install -r`, marker scanned as 0 occurrences inside `lib/arm64-v8a/libapp.so`, and
+`firstInstallTime` unchanged so the data survived — then the app was force-stopped. Leaving a probe
+build installed would have written a fake non-fatal on every launch and polluted the issue list.
+
+**How to repeat.** Add the probe, `flutter build apk --release`, `adb install -r`, watch
+`adb logcat | grep -i crashlytics`, and grep the log for
+`com.google.android.gms` vs `app.revanced.android.gms` so the next run states which Play services
+package answered instead of assuming microG. Then revert the probe *before* committing and rebuild.
+Expect an App Check 403 on the sideloaded build; that is the install path, not the SDK. Confirm the
+shipped binary is clean with
+`unzip -p build/app/outputs/flutter-apk/app-release.apk lib/arm64-v8a/libapp.so | strings | grep -c crashlytics_receipt_probe`
+(expect `0`), and finish with `adb shell am force-stop com.inkpebble.randomrecall`.
+
 ## 21. Release gate in CI, ARB parity, artifact naming (2026-12-03)
 
 **Why.** Three things could only fail late: the pre-tag checklist (`tools/preflight.py`, written in
