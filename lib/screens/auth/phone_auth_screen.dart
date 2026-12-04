@@ -178,7 +178,8 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
   }
 
   String _mapError(FirebaseAuthException e, AppLocalizations l10n) {
-    debugPrint('PhoneAuthScreen: failure ${phoneAuthFailureReason(e)}');
+    // The reason itself is logged and reported by AuthService; the screen only
+    // turns it into a sentence.
     return _messageFor(classifyPhoneAuthError(e), l10n);
   }
 

@@ -8,173 +8,89 @@ FirebaseAuthException _error(String code, [String? message]) =>
     FirebaseAuthException(code: code, message: message);
 
 void main() {
-  group('classifyPhoneAuthError', () {
-    test('wrong or expired code', () {
-      for (final code in [
-        'invalid-verification-code',
-        'invalid-verification-id',
-        'code-expired',
-        'session-expired',
-      ]) {
-        expect(
-          classifyPhoneAuthError(_error(code)),
-          PhoneAuthFailure.invalidCode,
-          reason: code,
-        );
-      }
-    });
+  // One table instead of a test per group: the mapping is a lookup, and a
+  // failing row prints the code that broke it.
+  final expected = <String, PhoneAuthFailure>{
+    'invalid-verification-code': PhoneAuthFailure.invalidCode,
+    'invalid-verification-id': PhoneAuthFailure.invalidCode,
+    'code-expired': PhoneAuthFailure.invalidCode,
+    'session-expired': PhoneAuthFailure.invalidCode,
+    'too-many-requests': PhoneAuthFailure.tooManyRequests,
+    'quota-exceeded': PhoneAuthFailure.quotaExceeded,
+    'credential-already-in-use': PhoneAuthFailure.credentialInUse,
+    'provider-already-linked': PhoneAuthFailure.credentialInUse,
+    'operation-not-allowed': PhoneAuthFailure.providerDisabled,
+    'admin-restricted-operation': PhoneAuthFailure.providerDisabled,
+    'app-not-authorized': PhoneAuthFailure.appNotVerified,
+    'missing-client-identifier': PhoneAuthFailure.appNotVerified,
+    'invalid-app-credential': PhoneAuthFailure.appNotVerified,
+    'invalid-phone-number': PhoneAuthFailure.invalidNumber,
+    'network-request-failed': PhoneAuthFailure.network,
+  };
 
-    test('too many requests from this device', () {
-      expect(
-        classifyPhoneAuthError(_error('too-many-requests')),
-        PhoneAuthFailure.tooManyRequests,
-      );
-    });
-
-    test('SMS quota used up', () {
-      expect(
-        classifyPhoneAuthError(_error('quota-exceeded')),
-        PhoneAuthFailure.quotaExceeded,
-      );
-    });
-
-    test('number already linked to another account', () {
-      for (final code in [
-        'credential-already-in-use',
-        'provider-already-linked',
-      ]) {
-        expect(
-          classifyPhoneAuthError(_error(code)),
-          PhoneAuthFailure.credentialInUse,
-          reason: code,
-        );
-      }
-    });
-
-    test('phone provider switched off in the project', () {
-      for (final code in [
-        'operation-not-allowed',
-        'admin-restricted-operation',
-      ]) {
-        expect(
-          classifyPhoneAuthError(_error(code)),
-          PhoneAuthFailure.providerDisabled,
-          reason: code,
-        );
-      }
-    });
-
-    test('app or device could not be verified', () {
-      for (final code in [
-        'app-not-authorized',
-        'app-credential-mismatch',
-        'missing-client-identifier',
-        'invalid-app-credential',
-        'captcha-check-failed',
-      ]) {
-        expect(
-          classifyPhoneAuthError(_error(code)),
-          PhoneAuthFailure.appNotVerified,
-          reason: code,
-        );
-      }
-    });
-
-    test('number is not a valid one', () {
-      expect(
-        classifyPhoneAuthError(_error('invalid-phone-number')),
-        PhoneAuthFailure.invalidNumber,
-      );
-    });
-
-    test('network is down', () {
-      expect(
-        classifyPhoneAuthError(_error('network-request-failed')),
-        PhoneAuthFailure.network,
-      );
-    });
-
-    test('unmapped codes stay unknown instead of being guessed at', () {
-      expect(
-        classifyPhoneAuthError(_error('internal-error')),
-        PhoneAuthFailure.unknown,
-      );
-      expect(
-        classifyPhoneAuthError(_error('unknown')),
-        PhoneAuthFailure.unknown,
-      );
+  test('every known code maps to the sentence it deserves', () {
+    expected.forEach((code, failure) {
+      expect(classifyPhoneAuthError(_error(code)), failure, reason: code);
     });
   });
 
-  group('phoneAuthMessageTag', () {
-    test('pulls the operator reason out of the brackets Android uses', () {
+  test('an unmapped code stays unknown instead of being guessed at', () {
+    for (final code in [
+      'internal-error',
+      'unknown',
+      'app-credential-mismatch',
+    ]) {
       expect(
-        phoneAuthMessageTag(
-          'An internal error has occurred. [ BILLING_NOT_ENABLED ]',
-        ),
-        'BILLING_NOT_ENABLED',
+        classifyPhoneAuthError(_error(code)),
+        PhoneAuthFailure.unknown,
+        reason: code,
       );
-      expect(
-        phoneAuthMessageTag('SMS verification failed [ INVALID_PHONE_NUMBER ]'),
-        'INVALID_PHONE_NUMBER',
-      );
-    });
-
-    test('recognises the bare numeric error code', () {
-      expect(
-        phoneAuthMessageTag(
-          'An internal error has occurred. [ Error code:39 ]',
-        ),
-        'ERROR_39',
-      );
-    });
-
-    test('returns null when there is nothing to lift out', () {
-      expect(phoneAuthMessageTag(null), isNull);
-      expect(phoneAuthMessageTag(''), isNull);
-      expect(
-        phoneAuthMessageTag('The supplied auth credential is malformed'),
-        isNull,
-      );
-    });
-
-    test('never returns a phone number or free text as a tag', () {
-      // Regression guard: the reason label outlives the device, so the number
-      // must not be able to travel with it.
-      expect(phoneAuthMessageTag('SMS failed for +60146281180'), isNull);
-      expect(phoneAuthMessageTag('failed for 146281180'), isNull);
-    });
+    }
   });
 
-  group('phoneAuthFailureReason', () {
-    test('is the code alone when the message carries no tag', () {
-      expect(
-        phoneAuthFailureReason(_error('invalid-phone-number')),
-        'firebase_auth.invalid-phone-number',
-      );
-    });
+  test('the bracket tag is lifted out of the message', () {
+    expect(
+      phoneAuthMessageTag(
+        'An internal error has occurred. [ BILLING_NOT_ENABLED ]',
+      ),
+      'BILLING_NOT_ENABLED',
+    );
+    expect(
+      phoneAuthMessageTag('SMS verification failed [ INVALID_PHONE_NUMBER ]'),
+      'INVALID_PHONE_NUMBER',
+    );
+  });
 
-    test('carries the hidden reason so the billing case is visible', () {
-      expect(
-        phoneAuthFailureReason(
-          _error(
-            'unknown',
-            'An internal error has occurred. [ BILLING_NOT_ENABLED ]',
-          ),
-        ),
-        'firebase_auth.unknown.BILLING_NOT_ENABLED',
-      );
-    });
+  test('nothing is lifted out of a message that has no tag', () {
+    expect(phoneAuthMessageTag(null), isNull);
+    expect(phoneAuthMessageTag(''), isNull);
+    expect(
+      phoneAuthMessageTag('The supplied auth credential is malformed'),
+      isNull,
+    );
+  });
 
-    test('contains no part of the phone number', () {
-      final reason = phoneAuthFailureReason(
-        _error(
-          'unknown',
-          'Verification for +60146281180 failed [ QUOTA_EXCEEDED ]',
-        ),
-      );
-      expect(reason, 'firebase_auth.unknown.QUOTA_EXCEEDED');
-      expect(reason.contains('146281180'), isFalse);
-    });
+  test('never returns a phone number or free text as a tag', () {
+    // The reason label outlives the device, so the number must not travel with
+    // it. A bare number, or an unbracketed run of digits, is not a tag.
+    expect(phoneAuthMessageTag('SMS failed for +60146281180'), isNull);
+    expect(phoneAuthMessageTag('failed for 146281180'), isNull);
+    expect(phoneAuthMessageTag('[60146281180]'), isNull);
+  });
+
+  test('the reason is the code alone, or the code plus the hidden tag', () {
+    expect(
+      phoneAuthFailureReason(_error('invalid-phone-number')),
+      'firebase_auth.invalid-phone-number',
+    );
+    final billing = phoneAuthFailureReason(
+      _error(
+        'unknown',
+        'Verification for +60146281180 failed '
+            '[ BILLING_NOT_ENABLED ]',
+      ),
+    );
+    expect(billing, 'firebase_auth.unknown.BILLING_NOT_ENABLED');
+    expect(billing.contains('146281180'), isFalse);
   });
 }

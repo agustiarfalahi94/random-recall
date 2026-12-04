@@ -1068,7 +1068,15 @@ spinner cannot stay up forever.
 
 **The label trick worth keeping.** Firebase hides the only actionable reason inside the exception
 *message* while the *code* is `unknown`. `phoneAuthMessageTag` lifts out `[ BILLING_NOT_ENABLED ]`
-(or `Error code:39` → `ERROR_39`) and nothing else: only an ALL_CAPS token or a 1–3 digit code is
-accepted, so a message carrying a number can never reach a label, and the message is deliberately not
-passed to Crashlytics either. That is why the next "cannot log in with a number" report should be
-answerable from `sign_in_failed` alone.
+and nothing else: only a bracketed ALL_CAPS token is accepted, so a message carrying a number can
+never reach a label, and the message is deliberately not passed to Crashlytics either. That is why the
+next "cannot log in with a number" report should be answerable from `sign_in_failed` alone.
+
+**Trimmed on review (same PR).** The first version carried more machinery than the problem needed.
+A second regex lifted `Error code:39` → `ERROR_39` out of the message; no log has ever shown that
+format, and it mixed a second label shape into one namespace, so it is gone. `app-credential-mismatch`
+(iOS) and `captcha-check-failed` (web) were mapped although this app is Android-first. The 16
+per-code tests became 6 — one table plus the four behaviours that matter — and the screen's own
+duplicate `debugPrint` of the reason went away, because `AuthService` already logs and reports it.
+The comment claiming `quota-exceeded` also covers the billing case was wrong (billing is `unknown` +
+`BILLING_NOT_ENABLED`) and now says so.

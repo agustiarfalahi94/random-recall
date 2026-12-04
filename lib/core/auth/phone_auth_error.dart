@@ -6,9 +6,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 /// Firebase reports roughly twenty codes here; the screen used to recognise
 /// three of them and collapse the rest into "Phone verification failed. Please
 /// try again." That sentence is unanswerable: it is shown for a wrong number, a
-/// switched-off provider, an exhausted SMS quota and a project with no billing
-/// attached alike, and only the first is worth retrying
-/// (docs/SESSION_NOTES.md §26).
+/// switched-off provider and an exhausted quota alike, and only the first is
+/// worth retrying (docs/SESSION_NOTES.md §26).
+///
+/// One value per *sentence the user can act on*, not one per Firebase code:
+/// codes that would produce the same advice share a value.
 enum PhoneAuthFailure {
   /// The six digits are wrong, the code expired, or the verification id is
   /// no longer valid.
@@ -17,8 +19,11 @@ enum PhoneAuthFailure {
   /// This device asked for too many codes in a short window.
   tooManyRequests,
 
-  /// The project's SMS quota is used up for the day — or, on Android, the
-  /// project is not linked to a billing account at all.
+  /// The project's daily SMS quota is used up.
+  ///
+  /// Distinct from the billing case in [unknown]: a project with no billing
+  /// account is refused as `unknown` with `BILLING_NOT_ENABLED` in the message,
+  /// not as this code.
   quotaExceeded,
 
   /// The number already belongs to another account.
@@ -27,9 +32,9 @@ enum PhoneAuthFailure {
   /// Phone sign-in is not enabled in the Firebase project.
   providerDisabled,
 
-  /// Firebase could not prove the request came from this app (Play Integrity
-  /// or reCAPTCHA). On a Play install that means the signing certificate the
-  /// store re-signed with is not registered in the project.
+  /// Firebase could not prove the request came from this app (Play Integrity).
+  /// On a Play install that means the certificate the store re-signed with is
+  /// not registered in the project — the 0.14.4 failure mode.
   appNotVerified,
 
   /// The number is not a valid one for its country.
@@ -50,6 +55,11 @@ enum PhoneAuthFailure {
 /// Pure, so the mapping is tested without a platform channel. Unknown codes
 /// stay [PhoneAuthFailure.unknown] rather than guessing: a wrong sentence is
 /// worse than a generic one.
+///
+/// Only codes this app can actually receive are listed. The web (`captcha-*`)
+/// and iOS (`app-credential-mismatch`) variants are left out on purpose — this
+/// app is Android-first, and adding them back is one case label each if iOS
+/// ever ships.
 PhoneAuthFailure classifyPhoneAuthError(FirebaseAuthException e) {
   switch (e.code) {
     case 'invalid-verification-code':
@@ -68,10 +78,8 @@ PhoneAuthFailure classifyPhoneAuthError(FirebaseAuthException e) {
     case 'admin-restricted-operation':
       return PhoneAuthFailure.providerDisabled;
     case 'app-not-authorized':
-    case 'app-credential-mismatch':
     case 'missing-client-identifier':
     case 'invalid-app-credential':
-    case 'captcha-check-failed':
       return PhoneAuthFailure.appNotVerified;
     case 'invalid-phone-number':
       return PhoneAuthFailure.invalidNumber;
@@ -87,20 +95,17 @@ PhoneAuthFailure classifyPhoneAuthError(FirebaseAuthException e) {
 /// Android reports a project with no billing attached as
 /// `firebase_auth/unknown` — indistinguishable from any other unmapped failure
 /// — with the actual cause only in the message:
-/// `An internal error has occurred. [ BILLING_NOT_ENABLED ]`. It also uses bare
-/// numeric codes (`Error code:39`) for quota problems. Pulling that token out
-/// is what makes the billing case visible in Analytics.
+/// `An internal error has occurred. [ BILLING_NOT_ENABLED ]`. Lifting that
+/// token out is the only thing that makes the billing case visible.
 ///
-/// Only an ALL_CAPS token or a short number is accepted, so a message carrying
-/// a phone number, an address or free text can never reach a label: those
-/// labels are kept for as long as Crashlytics and Analytics retain data.
+/// Only an ALL_CAPS bracketed token is accepted, so a message carrying a phone
+/// number, an address or free text can never reach a label: those labels are
+/// kept for as long as Crashlytics and Analytics retain data.
 String? phoneAuthMessageTag(String? message) {
   if (message == null || message.isEmpty) return null;
-  final tag = RegExp(r'\[\s*([A-Z][A-Z0-9_]{2,})\s*\]').firstMatch(message);
-  if (tag != null) return tag.group(1);
-  final numeric = RegExp(r'[Ee]rror\s+code:\s*(\d{1,3})').firstMatch(message);
-  if (numeric != null) return 'ERROR_${numeric.group(1)}';
-  return null;
+  return RegExp(
+    r'\[\s*([A-Z][A-Z0-9_]{2,})\s*\]',
+  ).firstMatch(message)?.group(1);
 }
 
 /// A stable, low-cardinality label for `sign_in_failed`:
