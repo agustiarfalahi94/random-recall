@@ -230,6 +230,66 @@ and its AAB is **debug-signed** because `KEYSTORE_PROPERTIES` / `KEYSTORE_BASE64
 tag builds only. That does not affect the checks — preflight inspects alignment and store copy,
 never the signature — but never upload a dry-run AAB to Play.
 
+### First real run of both paths (2026-12-04)
+
+The gate had never executed. It has now run once through the label path, and the tag path was
+exercised locally against a temporary tag that was deleted and never pushed.
+
+**Through CI**, PR #66 labelled `preflight-dry-run`, run
+[47297616651](https://github.com/agustiarfalahi94/random-recall/actions/runs/47297616651): Code
+Analysis, Unit & Widget Tests, Build APK & AAB and Release Preflight all succeeded, `Create GitHub
+Release` was skipped (not a tag) — exactly the shape the workflow should have. The preflight step
+printed, verbatim:
+
+```text
+##[notice]Dry run — tag-only checks are reported as INFO.
+Random Recall — release preflight (com.inkpebble.randomrecall · version 1.1.1+58 · dry run)
+------------------------------------------------------------------------------
+
+  PASS  versionCode 58 (from 1.1.1+58)
+        last release tag v0.14.4 carries versionCode 57
+
+  PASS  4 certificate hashes registered (3 required)
+        all three live keys present (extra entries are harmless)
+  PASS  serverClientId matches a web OAuth client in google-services.json
+        737631418905-koc163grfi8… from lib/core/auth/auth_service.dart
+
+  PASS  12 64-bit libraries in app-release.aab
+        every LOAD segment is aligned to 16 KB
+
+  PASS  Play character limits
+        app name 29/30; short description 78/80; full description (English) 2232/4000; full description (Bahasa Indonesia) 2382/4000; 1.1.1 en-US 324/500; 1.1.1 id-ID 339/500
+
+------------------------------------------------------------------------------
+All 5 checks passed — safe to tag.
+```
+
+Two things this proved that the dry run is *for*: the AAB really is built and downloaded before the
+job runs (`12 64-bit libraries in app-release.aab` — the release bundle, not the debug APK), and the
+tag comparison is computed against `v0.14.4` (57), which is the previous release.
+
+**The tag-only half, locally.** The dry run reports the version checks as INFO, so it never exercises
+the `git tag -d` step that a real tag build runs. That was simulated on the same commit with a
+throwaway local tag:
+
+```sh
+git tag -a v1.1.1 -m "local simulation, never pushed"
+python3 tools/preflight.py        # tag present: the two checks FAIL, as designed
+#   FAIL  versionCode 58 (from 1.1.1+58)
+#         last release tag v1.1.1 carries versionCode 58 — bump the build number
+#   FAIL  tag v1.1.1 already exists
+#         re-tagging an existing version makes the release page ambiguous; cut a new version instead
+git tag -d v1.1.1                 # what the workflow does on a tag build
+python3 tools/preflight.py        # PASS: versionCode 58, previous release v0.14.4 (57)
+```
+
+So both branches of the comparison are verified: with the tag visible the gate fails the way it would
+on a re-tag, and with it hidden it passes against the previous release. What remains unproven until
+the first real tag is only the workflow's own `case "$GITHUB_REF"` branch selection and the runner's
+`git fetch --tags --force` — neither involves a decision the local run makes differently.
+
+`v1.1.1` was **not** created on GitHub by this exercise; the tag list is unchanged.
+
 ## Repo gates: claims and version (2026-12-04)
 
 Two scripts sit beside `preflight.py` and cover the two things that kept costing a release cycle:
