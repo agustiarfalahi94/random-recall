@@ -153,6 +153,36 @@ class AnalyticsService {
     }
   }
 
+  /// One step of the ad funnel: `requested` → `filled` → `shown`, with `failed`
+  /// and `blocked` for the two ways it stops short.
+  ///
+  /// Ads are the app's only revenue, and before this the only signal was what
+  /// AdMob itself reports — which cannot distinguish "the SDK never asked" from
+  /// "the network refused" from "the user never saw it". [reason] is a
+  /// low-cardinality label (`no_fill`, `network`, `no_consent`, …), never an
+  /// error message: the message is high-cardinality and can carry a request id.
+  Future<void> trackAdFunnel({
+    required String stage,
+    required String placement,
+    String? reason,
+    int? latencyMs,
+  }) async {
+    try {
+      await _analytics.logEvent(
+        name: 'ad_funnel',
+        parameters: {
+          'stage': stage,
+          'placement': placement,
+          'reason': reason ?? 'none',
+          'latency_ms': latencyMs ?? -1,
+          'oem_family': oemFamily,
+        },
+      );
+    } catch (e) {
+      debugPrint('AnalyticsService.trackAdFunnel error: $e');
+    }
+  }
+
   Future<void> trackQuestionAnswered({
     required bool isCorrect,
     required bool fromNotification,
