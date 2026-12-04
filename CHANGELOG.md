@@ -7,6 +7,9 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 
 ## [Unreleased]
 
+### Changed
+- **Reminders now lean toward the cards you get wrong.** The draw was uniform: any question not used this week was equally likely, so a card answered correctly five minutes ago competed on equal terms with one you had just missed. The pick now weights each question from the practice history already in the database — answered wrong last time is highest, never answered is equally high, and a correct answer fades in influence as it ages (a day, three days, a week, three weeks). A question with five or more answers at 80%+ correct is damped further. The weighting only decides *inside* the pool the existing rules already choose (unused this week, never twice in a day), and an empty history for every card consumes exactly the same random draw as before, so a new user's schedule is unchanged. No schema change, no sync change: `score_records` already held the answers.
+
 ## [1.1.1] — 2026-12-03
 ### Added
 - **Reminder delivery telemetry — the missing half of the retention loop.** Reminders are how the app brings people back, but the only signal was `notification_tapped`, which says nothing about whether the reminder *arrived*. Three Analytics events now describe the pipeline end to end, each carrying a coarse `oem_family` (`xiaomi`, `samsung`, `oppo`, …) so a drop can be attributed to a vendor's battery manager rather than guessed at:
