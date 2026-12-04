@@ -1504,6 +1504,26 @@ class AppLocalizationsId extends AppLocalizations {
   String get phoneAuthFailed => 'Verifikasi telepon gagal. Coba lagi.';
 
   @override
+  String get phoneAuthProviderDisabled =>
+      'Login lewat telepon belum tersedia saat ini. Masuk dengan Google atau email.';
+
+  @override
+  String get phoneAuthQuotaExceeded =>
+      'Kode login tidak bisa dikirim lagi hari ini. Masuk dengan Google atau email, atau coba lagi besok.';
+
+  @override
+  String get phoneAuthAppNotVerified =>
+      'Aplikasi ini tidak dapat diverifikasi di perangkat ini. Coba lagi, atau masuk dengan Google atau email.';
+
+  @override
+  String get phoneAuthInvalidNumber =>
+      'Nomor telepon tidak valid. Periksa kode negara dan angkanya.';
+
+  @override
+  String get phoneAuthNetwork =>
+      'Tidak ada koneksi internet. Periksa koneksi lalu coba lagi.';
+
+  @override
   String get linkPhoneTitle => 'Hubungkan Nomor Telepon';
 
   @override

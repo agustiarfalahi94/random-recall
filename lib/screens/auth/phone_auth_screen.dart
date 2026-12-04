@@ -7,6 +7,7 @@ import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:random_recall/l10n/app_localizations.dart';
 
 import '../../core/auth/auth_service.dart';
+import '../../core/auth/phone_auth_error.dart';
 
 enum PhoneAuthMode { signIn, link, change }
 
@@ -61,47 +62,60 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
 
   Future<void> _sendOtp({bool isResend = false}) async {
     if (_isLoading) return;
+    final l10n = AppLocalizations.of(context)!;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
-    await AuthService.instance.verifyPhoneNumber(
-      phoneNumber: _completePhoneNumber,
-      resendToken: isResend ? _resendToken : null,
-      onCodeSent: (verificationId, resendToken) {
-        if (!mounted) return;
-        setState(() {
-          _verificationId = verificationId;
-          _resendToken = resendToken;
-          _isStage2 = true;
-          _isLoading = false;
-        });
-        _startCooldown();
-      },
-      onAutoVerified: (credential) async {
-        // Android auto-retrieved the SMS — complete immediately.
-        if (!mounted) return;
-        setState(() => _isLoading = true);
-        try {
-          await _completeWithCredential(credential);
-        } catch (e) {
-          if (mounted) {
-            setState(() {
-              _isLoading = false;
-              _errorMessage = e.toString();
-            });
+    try {
+      await AuthService.instance.verifyPhoneNumber(
+        phoneNumber: _completePhoneNumber,
+        resendToken: isResend ? _resendToken : null,
+        onCodeSent: (verificationId, resendToken) {
+          if (!mounted) return;
+          setState(() {
+            _verificationId = verificationId;
+            _resendToken = resendToken;
+            _isStage2 = true;
+            _isLoading = false;
+          });
+          _startCooldown();
+        },
+        onAutoVerified: (credential) async {
+          // Android auto-retrieved the SMS — complete immediately.
+          if (!mounted) return;
+          setState(() => _isLoading = true);
+          try {
+            await _completeWithCredential(credential);
+          } catch (e) {
+            debugPrint('PhoneAuthScreen: auto-verify failed: $e');
+            if (mounted) {
+              setState(() {
+                _isLoading = false;
+                _errorMessage = l10n.phoneAuthFailed;
+              });
+            }
           }
-        }
-      },
-      onFailed: (e) {
-        if (!mounted) return;
-        setState(() {
-          _isLoading = false;
-          _errorMessage = _mapError(e, AppLocalizations.of(context)!);
-        });
-      },
-    );
+        },
+        onFailed: (e) {
+          if (!mounted) return;
+          setState(() {
+            _isLoading = false;
+            _errorMessage = _mapError(e, l10n);
+          });
+        },
+      );
+    } catch (e) {
+      // The request can throw instead of calling onFailed. Without this catch
+      // the button would spin forever with no message.
+      debugPrint('PhoneAuthScreen: OTP request threw: $e');
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = l10n.phoneAuthFailed;
+      });
+    }
   }
 
   Future<void> _verifyCode() async {
@@ -164,15 +178,32 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
   }
 
   String _mapError(FirebaseAuthException e, AppLocalizations l10n) {
-    switch (e.code) {
-      case 'invalid-verification-code':
+    debugPrint('PhoneAuthScreen: failure ${phoneAuthFailureReason(e)}');
+    return _messageFor(classifyPhoneAuthError(e), l10n);
+  }
+
+  /// One sentence per cause, so "try again" is only ever offered where trying
+  /// again can work. The code-to-cause mapping and its tests live in
+  /// `core/auth/phone_auth_error.dart`.
+  String _messageFor(PhoneAuthFailure failure, AppLocalizations l10n) {
+    switch (failure) {
+      case PhoneAuthFailure.invalidCode:
         return l10n.phoneAuthInvalidCode;
-      case 'too-many-requests':
+      case PhoneAuthFailure.tooManyRequests:
         return l10n.phoneAuthTooManyRequests;
-      case 'credential-already-in-use':
-      case 'provider-already-linked':
+      case PhoneAuthFailure.quotaExceeded:
+        return l10n.phoneAuthQuotaExceeded;
+      case PhoneAuthFailure.credentialInUse:
         return l10n.phoneAuthCredentialInUse;
-      default:
+      case PhoneAuthFailure.providerDisabled:
+        return l10n.phoneAuthProviderDisabled;
+      case PhoneAuthFailure.appNotVerified:
+        return l10n.phoneAuthAppNotVerified;
+      case PhoneAuthFailure.invalidNumber:
+        return l10n.phoneAuthInvalidNumber;
+      case PhoneAuthFailure.network:
+        return l10n.phoneAuthNetwork;
+      case PhoneAuthFailure.unknown:
         return l10n.phoneAuthFailed;
     }
   }

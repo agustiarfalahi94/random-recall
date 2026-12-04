@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/database_helper.dart';
 import '../notifications/notification_service.dart';
+import 'phone_auth_error.dart';
 import '../services/analytics_service.dart';
 import '../streak/streak_service.dart';
 import '../sync/sync_service.dart';
@@ -275,6 +276,12 @@ class AuthService {
   /// Initiates phone number verification — sends an SMS OTP.
   /// [resendToken] is the token from a previous [onCodeSent] call; pass it
   /// to trigger a resend without re-entering the phone number.
+  ///
+  /// Every failure is reported before [onFailed] runs. Phone sign-in used to be
+  /// the one silent path left (docs/SESSION_NOTES.md §19): a send that Firebase
+  /// refuses on a release build reached nothing but logcat, which is why a
+  /// "cannot log in with my number" report carried no code, no reason and no
+  /// way to tell a wrong number from a project with no billing attached (§26).
   Future<void> verifyPhoneNumber({
     required String phoneNumber,
     required void Function(String verificationId, int? resendToken) onCodeSent,
@@ -282,14 +289,46 @@ class AuthService {
     required void Function(FirebaseAuthException e) onFailed,
     int? resendToken,
   }) async {
-    await _auth.verifyPhoneNumber(
-      phoneNumber: phoneNumber,
-      verificationCompleted: onAutoVerified,
-      verificationFailed: onFailed,
-      codeSent: onCodeSent,
-      codeAutoRetrievalTimeout: (_) {},
-      forceResendingToken: resendToken,
-    );
+    try {
+      await _auth.verifyPhoneNumber(
+        phoneNumber: phoneNumber,
+        verificationCompleted: onAutoVerified,
+        verificationFailed: (e) {
+          // Code plus the tag Firebase hides in the message (BILLING_NOT_ENABLED,
+          // ERROR_39). The message itself is never reported: it can carry the
+          // number, and these labels outlive the device.
+          debugPrint(
+            'AuthService: Phone verification failed: '
+            '${phoneAuthFailureReason(e)}',
+          );
+          AnalyticsService.instance
+              .trackSignInFailed(
+                method: 'phone',
+                reason: phoneAuthFailureReason(e),
+                stackTrace: StackTrace.current,
+              )
+              .ignore();
+          onFailed(e);
+        },
+        codeSent: onCodeSent,
+        codeAutoRetrievalTimeout: (_) {},
+        forceResendingToken: resendToken,
+      );
+    } catch (e, stack) {
+      // Some platforms throw instead of calling verificationFailed. Without
+      // this the caller's spinner would stay up forever (§26).
+      debugPrint(
+        'AuthService: Phone verification threw: ${signInFailureReason(e)}',
+      );
+      AnalyticsService.instance
+          .trackSignInFailed(
+            method: 'phone',
+            reason: signInFailureReason(e),
+            stackTrace: stack,
+          )
+          .ignore();
+      rethrow;
+    }
   }
 
   /// Completes OTP sign-in for a new or returning phone user.

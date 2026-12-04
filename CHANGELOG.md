@@ -7,6 +7,13 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 
 ## [Unreleased]
 
+### Fixed
+- **Phone sign-in now says which failure it is instead of one catch-all sentence.** `PhoneAuthScreen._mapError` recognised three Firebase codes and collapsed everything else into "Phone verification failed. Please try again." — the same red banner for a wrong number, a switched-off phone provider, an exhausted daily SMS quota, a project with no Cloud Billing account and a rejected Play Integrity token, only one of which is worth retrying. The mapping now lives in `lib/core/auth/phone_auth_error.dart` as a pure function, covers the send *and* the code-entry stage, and each cause gets its own localized sentence (provider off, quota reached, app not verifiable, invalid number, no connection — en + id). Unmapped codes still fall back to the generic line, so no guess is presented as a diagnosis.
+- **A phone-SMS request that throws no longer leaves the button spinning.** `_sendOtp` awaited `AuthService.verifyPhoneNumber` outside a `try`, so a platform error that never reached `verificationFailed` left `_isLoading` true forever: no message, no retry, only a spinner. The send is now wrapped and always clears the spinner with a message.
+
+### Changed
+- **Phone sign-in failures are reported, closing the last silent auth path.** `AuthService.verifyPhoneNumber` fires `sign_in_failed` (method `phone`) and a non-fatal Crashlytics record, labelled by `firebase_auth.<code>`, before the screen shows anything. The label also carries the reason Firebase hides in the message instead of the code — `firebase_auth.unknown.BILLING_NOT_ENABLED`, `firebase_auth.unknown.ERROR_39` — because that bracket is the only way to tell a project with no billing attached from any other unmapped failure. Only an ALL_CAPS token or a numeric error code is lifted out, never the message and never the number, and the message is deliberately not attached to the Crashlytics record.
+
 ## [1.1.1] — 2026-12-03
 ### Added
 - **Reminder delivery telemetry — the missing half of the retention loop.** Reminders are how the app brings people back, but the only signal was `notification_tapped`, which says nothing about whether the reminder *arrived*. Three Analytics events now describe the pipeline end to end, each carrying a coarse `oem_family` (`xiaomi`, `samsung`, `oppo`, …) so a drop can be attributed to a vendor's battery manager rather than guessed at:

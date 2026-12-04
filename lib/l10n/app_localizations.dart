@@ -2708,6 +2708,36 @@ abstract class AppLocalizations {
   /// **'Phone verification failed. Please try again.'**
   String get phoneAuthFailed;
 
+  /// No description provided for @phoneAuthProviderDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone sign-in isn\'t available right now. Sign in with Google or email instead.'**
+  String get phoneAuthProviderDisabled;
+
+  /// No description provided for @phoneAuthQuotaExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'No more login codes can be sent today. Sign in with Google or email, or try again tomorrow.'**
+  String get phoneAuthQuotaExceeded;
+
+  /// No description provided for @phoneAuthAppNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'This app couldn\'t be verified on this device. Please try again, or sign in with Google or email.'**
+  String get phoneAuthAppNotVerified;
+
+  /// No description provided for @phoneAuthInvalidNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'That phone number isn\'t valid. Check the country code and the digits.'**
+  String get phoneAuthInvalidNumber;
+
+  /// No description provided for @phoneAuthNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection. Check your connection and try again.'**
+  String get phoneAuthNetwork;
+
   /// No description provided for @linkPhoneTitle.
   ///
   /// In en, this message translates to:

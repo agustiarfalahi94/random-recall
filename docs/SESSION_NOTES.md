@@ -105,7 +105,7 @@ and verify everything on the code side and walk the user through the console ste
 
 ### A. Agent-side (code/CI — do these when asked to "prepare release")
 
-1. **Run the full validation**: `flutter analyze` (0 issues), `dart format --set-exit-if-changed lib/ test/`, `flutter test` (133/133).
+1. **Run the full validation**: `flutter analyze` (0 issues), `dart format --set-exit-if-changed lib/ test/`, `flutter test` (149/149).
 2. **Bump version** in `pubspec.yaml` (e.g. `0.13.19+50`) + add a `CHANGELOG.md` entry for it.
 3. **Build the release AAB locally** and verify it compiles + is obfuscated:
    ```bash
@@ -635,10 +635,12 @@ cannot be reported as an error — it has to be inferred from shape: `sign_in_ca
 predicate (`AuthService.isGoogleUserCancellation`) instead of an inline `||` chain: the tests pin the
 set, so adding `userMismatch` to the silent group would fail before it ships.
 
-**Not instrumented.** Email/password and phone sign-in (the user asked for the Google path; those two
-surface their own `FirebaseAuthException` strings in the UI already), and the
-`account-exists-with-different-credential` branch, which is a supported path handled by the linking
-dialog rather than a failure.
+**Not instrumented.** Email/password sign-in, and the `account-exists-with-different-credential`
+branch, which is a supported path handled by the linking dialog rather than a failure. Phone sign-in
+used to be listed here too, on the claim that it "surfaces its own `FirebaseAuthException` strings in
+the UI already" — that was wrong: the screen shows one localized line for every cause, which is
+exactly how a "cannot log in with my number" report arrived with nothing to act on. Phone is now
+instrumented as well (§26); email/password is the one silent auth path left.
 
 
 ## 20. Ad banner covered the settings sheet (2026-12-01) — P0
@@ -1027,3 +1029,46 @@ No `lib/` or `test/` file touched in §25's docs work; only `pubspec.yaml` moved
    window re-anchors — a guarantee, not a fixed bug. Sign-in changed from "sturdier" to "clearer",
    because the change is failure *reporting*, not reliability. Blocks are now 324 (en) / 339 (id)
    characters; every literal that quoted 306 / 353 was regenerated from the block itself.
+
+
+## 26. Phone sign-in failed with no way to know why (2026-12-04)
+
+**Report.** A user in Malaysia could neither log in nor register with his number. The screenshot shows
+**"Phone verification failed. Please try again."** on the *first* stage — before any code was
+requested — so Firebase refused to send the SMS. The number itself was plausible (`+60`, nine
+national digits); nothing else about the report was usable.
+
+**Why the report carried no information.** Two gaps, both in our code:
+
+1. **The screen collapsed every cause into one sentence.** `PhoneAuthScreen._mapError` matched
+   `invalid-verification-code`, `too-many-requests` and `credential-already-in-use`; every other code
+   fell to `phoneAuthFailed`. That is the string in the screenshot, and it is identical for a wrong
+   number, a disabled phone provider, an exhausted SMS quota, a project with no billing account and a
+   rejected Play Integrity token.
+2. **Phone was the last silent auth path.** Google had `sign_in_failed` + Crashlytics since §19, but
+   `AuthService.verifyPhoneNumber` only handed the exception to a callback: on a release build the
+   failure reached nothing but logcat. §19 even claimed phone "surfaces its own strings" — that
+   sentence was wrong and is corrected there.
+
+**The likely causes, in order** (they are console checks, not code): a project with no Cloud Billing
+account — Firebase refuses SMS outright and reports it as `firebase_auth/unknown` with
+`[ BILLING_NOT_ENABLED ]` in the message, which is indistinguishable from any other unmapped code;
+the Phone provider switched off in Authentication → Sign-in method (`operation-not-allowed`); a Play
+Integrity token the project rejects (`app-not-authorized` / `missing-client-identifier`), which falls
+back to reCAPTCHA and fails on a store install; then the number itself (`invalid-phone-number`, and
+SMS region policy).
+
+**What changed.** `lib/core/auth/phone_auth_error.dart` holds the classifier
+(`classifyPhoneAuthError`), the tag extractor (`phoneAuthMessageTag`) and the telemetry label
+(`phoneAuthFailureReason`), all pure and covered by
+`test/core/auth/phone_auth_error_test.dart`. The screen maps each `PhoneAuthFailure` to its own
+localized sentence and keeps the generic line for `unknown`; `verifyPhoneNumber` reports every
+failure as `sign_in_failed` with method `phone`, and `_sendOtp` now catches a throwing request so the
+spinner cannot stay up forever.
+
+**The label trick worth keeping.** Firebase hides the only actionable reason inside the exception
+*message* while the *code* is `unknown`. `phoneAuthMessageTag` lifts out `[ BILLING_NOT_ENABLED ]`
+(or `Error code:39` → `ERROR_39`) and nothing else: only an ALL_CAPS token or a 1–3 digit code is
+accepted, so a message carrying a number can never reach a label, and the message is deliberately not
+passed to Crashlytics either. That is why the next "cannot log in with a number" report should be
+answerable from `sign_in_failed` alone.

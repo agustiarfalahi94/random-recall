@@ -132,6 +132,28 @@ gh secret set GOOGLE_SERVICES_JSON < <(base64 -w 0 android/app/google-services.j
 And because the certificate list is compiled into the APK, a fingerprint change only takes effect in a
 build made *after* the new file is in place — bump `versionCode` and rebuild.
 
+### Phone (SMS) sign-in prerequisites
+
+Nothing in the repository can make phone sign-in work — the send is decided entirely by the Firebase
+project, and a failure there reaches the user as one red banner (see `docs/SESSION_NOTES.md` §26).
+Four settings must all hold before a number can receive a code:
+
+1. **Cloud Billing linked** (Blaze). Firebase refuses to send authentication SMS when the project has
+   no billing account and reports it as `firebase_auth/unknown` with `[ BILLING_NOT_ENABLED ]` inside
+   the message — the code alone does not say so. The 10 SMS/day free allowance still applies on Blaze.
+2. **Authentication → Sign-in method → Phone: enabled.** Otherwise every attempt is
+   `operation-not-allowed`.
+3. **SMS region policy** (Authentication → Settings) allows the country being tested.
+4. **The Play signing certificate is registered** for phone verification — the same
+   `C7:4B:73:59:…` SHA-1 row above, plus the matching SHA-256 in App Check → Play Integrity. Without
+   it the Play Integrity token is rejected, Firebase falls back to reCAPTCHA, and a store install
+   fails with `app-not-authorized` / `missing-client-identifier`.
+
+Phone failures are now visible without a device: `sign_in_failed` with `method: phone` in Analytics,
+and a non-fatal Crashlytics issue grouped by the same label. A label ending in a bracketed reason
+(`firebase_auth.unknown.BILLING_NOT_ENABLED`, `firebase_auth.unknown.ERROR_39`) means the cause is one
+of the four settings above, not the user's number.
+
 ### GitHub distribution APK (release-signed) — 2026-08-07
 
 **Why a debug APK breaks Google Sign-In for downloaders:** Credential Manager only

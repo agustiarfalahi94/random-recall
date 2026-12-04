@@ -1494,6 +1494,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneAuthFailed => 'Phone verification failed. Please try again.';
 
   @override
+  String get phoneAuthProviderDisabled =>
+      'Phone sign-in isn\'t available right now. Sign in with Google or email instead.';
+
+  @override
+  String get phoneAuthQuotaExceeded =>
+      'No more login codes can be sent today. Sign in with Google or email, or try again tomorrow.';
+
+  @override
+  String get phoneAuthAppNotVerified =>
+      'This app couldn\'t be verified on this device. Please try again, or sign in with Google or email.';
+
+  @override
+  String get phoneAuthInvalidNumber =>
+      'That phone number isn\'t valid. Check the country code and the digits.';
+
+  @override
+  String get phoneAuthNetwork =>
+      'No internet connection. Check your connection and try again.';
+
+  @override
   String get linkPhoneTitle => 'Link Phone Number';
 
   @override
