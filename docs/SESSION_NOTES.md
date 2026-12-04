@@ -1156,3 +1156,46 @@ device (or one, by serial) and proves it with `pidof`, so "I forgot" is no longe
 
 `CI_CD_SETUP.md` documents the claims gate as a CI step (it now runs in the analyze job beside the
 ARB parity check) and the bump flow; `README.md` lists all four tools next to `preflight.py`.
+
+## 29. Data safety re-declared, restore verification still open (2026-12-04)
+
+### The declaration was describing a different app
+
+`store/PLAY_STORE_LISTING.md` carried a "Data safety (draft)" table with four rows: email, study
+progress, crash logs, advertising ID. The app has collected a **phone number** since phone sign-in
+landed, and now also emits usage events (`ad_funnel`, the reminder trio, `sign_in_failed`), a
+non-fatal crash record per failed sign-in, and a coarse device-vendor label. A Data safety form is a
+statement of fact, not an aspiration, and a mismatch is a policy risk.
+
+The table is now nine rows, each naming the file that sends the data: email, **phone number**,
+display name, study progress (local always, uploaded only when signed in), usage events, crash and
+performance data, advertising ID (shared with AdMob), Firebase app-instance/installation ID, and the
+vendor family from `Build.MANUFACTURER` — the last one spelled out as *not* a unique identifier,
+because it is a label read off the device, not an ID we mint. The four Play declarations
+(encrypted in transit, in-app deletion, nothing sold, nothing else collected) are listed underneath,
+and the section says what to do next time an event or SDK is added: re-check this table before the
+upload. `tools/claims.json` covers the store's *promises*; it cannot cover this form.
+
+Full description character counts were re-read afterwards (2232 / 2382, `preflight --dry-run`
+5/5 PASS) because the edited file is the same one preflight measures.
+
+### Restore-into-a-fresh-install: NOT verified
+
+No device was attached to this machine (`adb devices` empty), so this step was not run and nothing in
+this section should be read as a result. The procedure, for when a phone is connected:
+
+1. On the old install: sign in, confirm questions/categories/scores exist, and let a sync finish
+   (Profile → Sync, or any edit that flips the sync state to up to date).
+2. `adb uninstall com.inkpebble.randomrecall` — not "clear data": a fresh install has to prove the
+   *account* path, and clearing data leaves the same install behind.
+3. `flutter install --release` (or install the built APK), sign in with the same account, and wait for
+   the restore to finish.
+4. Check, in this order: question count matches; categories match (including custom icons); scores
+   and streak are present; an answer offline while signed in still syncs afterwards; and that a
+   second sign-in on the same device does not duplicate rows.
+5. `tools/device_reset.sh` when finished.
+
+What is already covered without a device: the restore path has unit coverage (tombstone-aware
+pagination, orphaned-score drop, the `dataFound` fix for categories-only users) in
+`test/core/sync/`. What only a real install can show is the Firebase round trip plus the Play-signing
+certificate — and that last one is the failure mode of 0.14.4 (see §18).
