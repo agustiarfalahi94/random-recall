@@ -410,47 +410,70 @@ class DatabaseHelper {
   /// without loading the whole history or depending on a SQLite version that has
   /// window functions. A question whose last answer predates that window simply
   /// arrives without `lastWasCorrect`, which only makes the draw more cautious.
-  Future<Map<int, QuestionPractice>> getQuestionPractice({
-    int recentAnswers = 200,
-  }) async {
+  /// Everything the reminder draw and the review schedule need, in one pass.
+  ///
+  /// One query instead of two: rows come back grouped by question and newest
+  /// first inside the group, so the first row of a group is that question's
+  /// latest answer (`lastAnsweredAt`, `lastWasCorrect`) and the leading run of
+  /// correct rows is its streak (`consecutiveCorrect`), which the review ladder
+  /// turns into a due date. Ordering by `answered_at` then `id` keeps two
+  /// answers stamped in the same millisecond in insertion order, so an undo that
+  /// deletes the newest row really does shorten the history it is counted from.
+  Future<Map<int, QuestionPractice>> getQuestionPractice() async {
     final db = await database;
-    final aggregates = await db.rawQuery('''
-      SELECT
-        question_id                      AS question_id,
-        MAX(answered_at)                 AS last_answered_at,
-        COUNT(*)                         AS total,
-        SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) AS correct
-      FROM $_tableScoreRecords
-      GROUP BY question_id
-    ''');
-
-    final lastCorrect = <int, bool>{};
-    final recent = await db.query(
+    final rows = await db.query(
       _tableScoreRecords,
-      columns: ['question_id', 'is_correct'],
-      orderBy: 'answered_at DESC',
-      limit: recentAnswers,
+      columns: ['question_id', 'is_correct', 'answered_at'],
+      orderBy: 'question_id ASC, answered_at DESC, id DESC',
     );
-    for (final row in recent) {
-      lastCorrect.putIfAbsent(
-        row['question_id'] as int,
-        () => (row['is_correct'] as int) == 1,
-      );
-    }
 
     final practice = <int, QuestionPractice>{};
-    for (final row in aggregates) {
-      final questionId = row['question_id'] as int;
-      practice[questionId] = QuestionPractice(
-        questionId: questionId,
-        lastAnsweredAt: DateTime.tryParse(
-          row['last_answered_at']?.toString() ?? '',
-        ),
-        lastWasCorrect: lastCorrect[questionId],
-        totalAnswers: (row['total'] as num?)?.toInt() ?? 0,
-        correctAnswers: (row['correct'] as num?)?.toInt() ?? 0,
+    int? groupId;
+    var total = 0;
+    var correctCount = 0;
+    var streak = 0;
+    var streakRunning = true;
+    String? newestAnsweredAt;
+    bool? newestWasCorrect;
+
+    void flush() {
+      final id = groupId;
+      if (id == null) return;
+      practice[id] = QuestionPractice(
+        questionId: id,
+        lastAnsweredAt: DateTime.tryParse(newestAnsweredAt ?? ''),
+        lastWasCorrect: newestWasCorrect,
+        totalAnswers: total,
+        correctAnswers: correctCount,
+        consecutiveCorrect: streak,
       );
     }
+
+    for (final row in rows) {
+      final id = row['question_id'] as int;
+      final isCorrect = (row['is_correct'] as int) == 1;
+      if (id != groupId) {
+        flush();
+        groupId = id;
+        total = 0;
+        correctCount = 0;
+        streak = 0;
+        streakRunning = true;
+        newestAnsweredAt = row['answered_at']?.toString();
+        newestWasCorrect = isCorrect;
+      }
+      total += 1;
+      if (isCorrect) correctCount += 1;
+      if (streakRunning) {
+        if (isCorrect) {
+          streak += 1;
+        } else {
+          streakRunning = false;
+        }
+      }
+    }
+    flush();
+
     return practice;
   }
 

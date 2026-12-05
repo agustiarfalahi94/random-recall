@@ -17,12 +17,21 @@ class QuestionPractice {
   final int totalAnswers;
   final int correctAnswers;
 
+  /// Right answers in a row, counted backwards from the newest one.
+  ///
+  /// 0 covers both "the last answer was wrong" and "never answered"; the review
+  /// ladder in `core/notifications/review_schedule.dart` turns this into the
+  /// number of days until the card is due again. It is counted from the rows in
+  /// `score_records`, not stored, so undo and a restore both reproduce it.
+  final int consecutiveCorrect;
+
   const QuestionPractice({
     required this.questionId,
     this.lastAnsweredAt,
     this.lastWasCorrect,
     this.totalAnswers = 0,
     this.correctAnswers = 0,
+    this.consecutiveCorrect = 0,
   });
 
   /// Fraction of this question's answers that were correct (0 when unanswered).
@@ -32,5 +41,6 @@ class QuestionPractice {
   @override
   String toString() =>
       'QuestionPractice(id: $questionId, last: $lastAnsweredAt, '
-      'lastCorrect: $lastWasCorrect, $correctAnswers/$totalAnswers)';
+      'lastCorrect: $lastWasCorrect, $correctAnswers/$totalAnswers, '
+      'streak: $consecutiveCorrect)';
 }
