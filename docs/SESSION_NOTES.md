@@ -105,7 +105,7 @@ and verify everything on the code side and walk the user through the console ste
 
 ### A. Agent-side (code/CI — do these when asked to "prepare release")
 
-1. **Run the full validation**: `flutter analyze` (0 issues), `dart format --set-exit-if-changed lib/ test/`, `flutter test` (133/133).
+1. **Run the full validation**: `flutter analyze` (0 issues), `dart format --set-exit-if-changed lib/ test/`, `flutter test` (145/145).
 2. **Bump version** in `pubspec.yaml` (e.g. `0.13.19+50`) + add a `CHANGELOG.md` entry for it.
 3. **Build the release AAB locally** and verify it compiles + is obfuscated:
    ```bash
@@ -1225,3 +1225,33 @@ both branches on the same commit: with the tag present preflight fails with
 Still untested until a real tag: the workflow's `case "$GITHUB_REF"` branch selection and the
 runner's `git fetch --tags --force`. Neither changes what the script decides, which is why the local
 simulation is a fair substitute.
+
+## 31. Phone sign-in removed (2026-12-05)
+
+Firebase refuses SMS on a project with no Cloud Billing account (§26), so the phone path could only
+ever end at `BILLING_NOT_ENABLED`. The user chose removal over attaching billing, and asked for the
+profile phone section to go with it because it no longer had a purpose.
+
+**Deleted.** The login button and `_handlePhoneSignIn`, `PhoneAuthScreen` (329 lines),
+`AuthService.verifyPhoneNumber` / `signInWithPhone` / `linkPhoneNumber` / `changePhoneNumber`, the
+profile phone field with its link/change actions and the recovery-email nudge nested inside it, the
+phone branch of account deletion (`_reauthenticatePhone` and
+`ProfileService.deleteAccountPhoneAuth`), `OptionalEmailPromptScreen` (reachable only from the phone
+flow), and 34 message keys (plus their placeholder metadata) per locale. `phone_auth_error.dart` and its tests never existed on this branch:
+they lived only on #63, which was closed unmerged for the same reason.
+
+**Kept on purpose.** `AuthService.isVerified(hasPhone:)` and the `phone_number` field written by
+`_ensureUserDocument`. Both read a user object that may already carry a number; deleting them would be
+a data-shape change with no user-visible benefit, and the gate is what keeps an existing account from
+being bounced to `VerifyEmailScreen` on launch. `optionalEmailPasswordMismatch` was renamed
+`passwordsDoNotMatch` because its only remaining caller is the change-password dialog in Profile.
+
+**Counts.** Suite 145/145 (was 149/149 on `develop`; the four that went were the phone-gate table),
+`flutter analyze` clean, ARB parity 440 x 2, `tools/check_arb_parity.py` and `tools/check_claims.py`
+green. Docs moved with the code: Data safety lost its phone number row, both privacy pages lost the
+"or with a phone number" sentences in EN and ID, and the delete-account page no longer offers an SMS
+re-authentication.
+
+**Not verified, and it blocks the upload.** Whether any real account signed in with a phone provider.
+That is a Firebase Authentication console check, not something the repo can answer, and such an
+account cannot sign in at all after this change.

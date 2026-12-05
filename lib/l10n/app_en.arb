@@ -528,7 +528,6 @@
   },
   "profilePageTitle": "Profile",
   "nameLabel": "Name",
-  "phoneLabel": "Phone Number",
   "emailLabel": "Email",
   "changePasswordButton": "Change Password",
   "deleteAccountButton": "Delete Account",
@@ -742,58 +741,7 @@
   "challengeStopTitle": "Stop Challenge?",
   "challengeStopBody": "This will reset your current challenge progress. Are you sure?",
   "challengeStopAction": "Stop",
-  "continueWithPhone": "Continue with Phone Number",
-  "phoneAuthTitle": "Phone Number",
-  "phoneAuthEnterNumber": "Enter your phone number",
-  "phoneAuthSendOtp": "Send OTP",
-  "phoneAuthEnterCode": "Enter the 6-digit code",
-  "phoneAuthCodeSentTo": "Code sent to {phone}",
-  "@phoneAuthCodeSentTo": {
-    "placeholders": {
-      "phone": {
-        "type": "String"
-      }
-    }
-  },
-  "phoneAuthVerify": "Verify",
-  "phoneAuthResend": "Resend",
-  "phoneAuthResendIn": "Resend in {seconds}s",
-  "@phoneAuthResendIn": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
-  "phoneAuthInvalidCode": "Invalid verification code. Please try again.",
-  "phoneAuthTooManyRequests": "Too many attempts. Please try again later.",
-  "phoneAuthCredentialInUse": "This phone number is already linked to another account.",
-  "phoneAuthFailed": "Phone verification failed. Please try again.",
-  "linkPhoneTitle": "Link Phone Number",
-  "changePhoneTitle": "Change Phone Number",
-  "profilePhoneLinkedLabel": "Verified phone",
-  "profileLinkPhone": "Link phone number",
-  "profileChangePhone": "Change",
-  "optionalEmailTitle": "Add Recovery Email",
-  "optionalEmailSubtitle": "Add an email address so you can recover your account if you ever lose access to your phone number.",
-  "optionalEmailAddButton": "Add Email",
-  "optionalEmailSkip": "Skip for now",
-  "optionalEmailCreatePassword": "Create a password",
-  "optionalEmailConfirmPassword": "Confirm password",
-  "optionalEmailSuccess": "Recovery email added! Check your inbox to verify it.",
-  "optionalEmailPasswordMismatch": "Passwords do not match.",
-  "optionalEmailPasswordLength": "Password must be at least 6 characters.",
-  "profileAddRecoveryEmail": "Add recovery email",
-  "profileAddRecoveryEmailSubtitle": "Protect your account with a backup email address",
-  "phoneDeleteReauthTitle": "Confirm with SMS Code",
-  "phoneDeleteReauthSubtitle": "We'll send a verification code to {phone} to confirm.",
-  "@phoneDeleteReauthSubtitle": {
-    "placeholders": {
-      "phone": {
-        "type": "String"
-      }
-    }
-  },
+  "passwordsDoNotMatch": "Passwords do not match.",
   "rootWarningTitle": "Rooted device detected",
   "rootWarningBody": "This device appears to be rooted or jailbroken. Your data is stored locally on this device and backed up to your private cloud account, but rooted devices can be more exposed to malicious apps. We recommend keeping your device secure.",
   "rootWarningGotIt": "Got it",
