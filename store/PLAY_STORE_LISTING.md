@@ -153,17 +153,36 @@ Both URLs are served by GitHub Pages from `docs/privacy/` on `main` (see
 `docs/SESSION_NOTES.md` §14 for how Pages is configured). Edit the pages there, never by
 hand in the Pages branch.
 
-## Data safety (draft — verify against the real SDKs before submitting)
+## Data safety (paste into the Console — verified against the code 2026-12-04)
 
-| Data type | Collected | Shared | Purpose |
-|---|---|---|---|
-| Email address | Yes (only if the user creates an account) | No | Account management, sync |
-| App activity (study progress) | Yes (only if signed in) | No | Sync/backup |
-| Crash logs | Yes | No | Diagnostics (Firebase Crashlytics) |
-| Device or other IDs (advertising ID) | Yes | Yes — Google AdMob | Advertising |
+Every row below is something the app actually sends, with the file that sends it. The previous draft
+listed email, activity, crash logs and the advertising ID and omitted the **phone number**, which
+phone sign-in has always collected — a declaration that describes a different app than the one Play
+reviews.
 
-Also declare: data is encrypted in transit, users can delete their account from inside the
-app (Profile → Delete account), and no data is sold.
+| Data type | Collected | Shared | Purpose | Where it comes from |
+|---|---|---|---|---|
+| Email address | Yes — only when the user signs in with email or Google | No | Account management, cloud backup | `lib/core/auth/auth_service.dart` |
+| Phone number | Yes — only when the user signs in with a phone number; verified by SMS | No | Account management | `lib/core/auth/auth_service.dart` (phone path) |
+| Name (display name) | Yes — optional, chosen by the user | No | Account / personalisation | `lib/services/display_name_service.dart` |
+| App activity: questions, answers, practice history, streaks | Yes — stored on the device at all times; uploaded only when signed in | No | Cloud backup and sync; product improvement | `database_helper.dart` (local), `sync_service.dart` (upload) |
+| App activity: usage events (app open, question answered, reminder scheduled/shown/tapped, sign-in attempts, ad funnel stages) | Yes | No | Analytics — deciding what to fix next | `lib/core/services/analytics_service.dart` |
+| App info and performance: crash logs, non-fatal errors, startup traces | Yes | No | Diagnostics | `lib/core/services/analytics_service.dart` (Crashlytics), `notification_service.dart` (Performance) |
+| Device or other IDs: advertising ID | Yes | Yes — Google AdMob | Advertising | `google_mobile_ads` SDK, `ad_service.dart` |
+| Device or other IDs: Firebase app-instance ID and installation ID | Yes | No | Analytics, crash grouping, Remote Config | Firebase SDKs (automatic) |
+| Other: device vendor family (e.g. `xiaomi`, `samsung`) — a coarse label read from `Build.MANUFACTURER`, not a unique identifier | Yes | No | Diagnostics: attributing reminder-delivery drops to a vendor's battery manager | `lib/core/notifications/reminder_telemetry.dart` |
+
+Also declare (Play asks these separately):
+
+- Data is **encrypted in transit** (HTTPS to Firebase/AdMob).
+- Users can **delete their account and data from inside the app** (Profile → Delete account), and a
+  request form exists at `docs/privacy/delete-account.html`.
+- **No data is sold.** Nothing is shared with third parties except the advertising ID, with Google
+  AdMob, for advertising.
+- **No** location, contacts, camera, microphone, files, health or financial data.
+
+When a new event, SDK or identifier is added, this table is the thing to re-check before the next
+upload — `tools/claims.json` covers the store's promises, not this form.
 
 ## Content rating notes
 
