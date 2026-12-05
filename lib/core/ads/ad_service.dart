@@ -5,8 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/analytics_service.dart';
 import '../utils/date_utils.dart' as date_utils;
 import 'ad_config.dart';
+import 'ad_telemetry.dart';
 
 /// Master switch for all ad serving.
 ///
@@ -57,6 +59,14 @@ class AdService {
   /// Guards against an out-of-order async size lookup replacing a newer ad.
   int _bannerLoadToken = 0;
 
+  /// When the current banner request started, so `ad_funnel` can report fill
+  /// latency without a second clock read at the callback.
+  DateTime? _bannerRequestedAt;
+
+  /// The missing interstitial unit is a permanent condition on this build;
+  /// report it once per process rather than once per preload attempt.
+  bool _interstitialBlockedLogged = false;
+
   /// Backoff for banner reloads after a failure (no fill, offline, or blocked).
   int _bannerRetryMinutes = 1;
   static const int _bannerRetryMaxMinutes = 10;
@@ -90,6 +100,10 @@ class AdService {
     await _gatherConsent();
     if (!_canRequestAds) {
       debugPrint('AdService: no consent to request ads — ads stay off');
+      // The funnel's first exit: no request is ever made, so without this the
+      // drop from "app opened" to "banner requested" has no explanation.
+      _logAd(adStageBlocked, adPlacementBanner, reason: 'no_consent');
+      _logAd(adStageBlocked, adPlacementInterstitial, reason: 'no_consent');
       return;
     }
 
@@ -294,6 +308,8 @@ class AdService {
     _refreshBannerVisible();
 
     final token = ++_bannerLoadToken;
+    _bannerRequestedAt = DateTime.now();
+    _logAd(adStageRequested, adPlacementBanner);
 
     // Anchored adaptive banner: fills the width with the right height for the
     // current orientation. Falls back to the standard 320x50 banner if the
@@ -320,6 +336,13 @@ class AdService {
           _bannerLoaded = true;
           _loadedForWidth = width;
           _bannerRetryMinutes = 1; // healthy again — reset the backoff
+          _logAd(
+            adStageFilled,
+            adPlacementBanner,
+            latencyMs: _bannerRequestedAt == null
+                ? null
+                : DateTime.now().difference(_bannerRequestedAt!).inMilliseconds,
+          );
           debugPrint(
             'AdService: banner loaded '
             '(${_bannerAd?.size.width}x${_bannerAd?.size.height})',
@@ -327,6 +350,11 @@ class AdService {
           _refreshBannerVisible();
         },
         onAdFailedToLoad: (ad, error) {
+          _logAd(
+            adStageFailed,
+            adPlacementBanner,
+            reason: adFailureReason(error.code),
+          );
           ad.dispose();
           _bannerAd = null;
           _bannerLoaded = false;
@@ -353,6 +381,9 @@ class AdService {
           debugPrint('AdService: retrying banner in $_bannerRetryMinutes min');
           Future.delayed(delay, () => _loadBannerAd());
         },
+        // `impression` in AdMob's own report means "rendered", which is the
+        // only honest "the user saw it" signal for a banner.
+        onAdImpression: (_) => _logAd(adStageShown, adPlacementBanner),
       ),
     )..load();
   }
@@ -363,14 +394,31 @@ class AdService {
     if (!_canRequestAds) return;
     // No production interstitial unit configured yet — don't fire requests that
     // can only fail.
-    if (!AdMobConfig.hasRealInterstitial) return;
+    if (!AdMobConfig.hasRealInterstitial) {
+      if (!_interstitialBlockedLogged) {
+        _interstitialBlockedLogged = true;
+        _logAd(adStageBlocked, adPlacementInterstitial, reason: 'no_ad_unit');
+      }
+      return;
+    }
     if (_interstitialAd != null) return;
+    _logAd(adStageRequested, adPlacementInterstitial);
     InterstitialAd.load(
       adUnitId: AdMobConfig.resolvedInterstitialAdUnitId,
       request: const AdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
-        onAdLoaded: (ad) => _interstitialAd = ad,
-        onAdFailedToLoad: (_) => _interstitialAd = null,
+        onAdLoaded: (ad) {
+          _interstitialAd = ad;
+          _logAd(adStageFilled, adPlacementInterstitial);
+        },
+        onAdFailedToLoad: (error) {
+          _interstitialAd = null;
+          _logAd(
+            adStageFailed,
+            adPlacementInterstitial,
+            reason: adFailureReason(error.code),
+          );
+        },
       ),
     );
   }
@@ -401,11 +449,14 @@ class AdService {
     _interstitialAd = null;
 
     ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdShowedFullScreenContent: (_) =>
+          _logAd(adStageShown, adPlacementInterstitial),
       onAdDismissedFullScreenContent: (ad) {
         ad.dispose();
         _preloadInterstitialAd();
       },
       onAdFailedToShowFullScreenContent: (ad, _) {
+        _logAd(adStageFailed, adPlacementInterstitial, reason: 'show_failed');
         ad.dispose();
         _preloadInterstitialAd();
       },
@@ -458,4 +509,22 @@ class AdService {
   }
 
   String _dateKey(DateTime d) => date_utils.dateKey(d);
+
+  /// Fire-and-forget funnel step. Telemetry must never delay an ad or block a
+  /// frame, and a failed log call is not worth a stack trace.
+  void _logAd(
+    String stage,
+    String placement, {
+    String? reason,
+    int? latencyMs,
+  }) {
+    AnalyticsService.instance
+        .trackAdFunnel(
+          stage: stage,
+          placement: placement,
+          reason: reason,
+          latencyMs: latencyMs,
+        )
+        .ignore();
+  }
 }

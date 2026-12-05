@@ -1079,3 +1079,41 @@ repeat days, and no card twice in one day. Whole suite 145/145 after this change
 9-day-old correct answer (weight 2.0) against a wrong one (3.0) and demanded a 2× margin; 500
 draws gave 294:206, which is the correct 3:2 and a wrong test. The fixture is now "answered right
 two hours ago" so the expected ratio really is 6:1.
+
+## 27. Ad funnel instrumentation (2026-12-04)
+
+Ads are the only revenue and the app had no view of its own ad pipeline: AdMob reports impressions and
+eCPM after the fact, but it cannot say whether *we* asked, whether the SDK answered, or why not.
+Every question about a bad revenue week ("is it consent?", "is it no-fill?", "is DNS filtering?") had
+to be guessed at.
+
+**One event, four stages** (`lib/core/ads/ad_telemetry.dart` holds the vocabulary):
+
+| stage | meaning |
+|---|---|
+| `requested` | we handed a request to the SDK |
+| `filled` | the SDK returned an ad (`latency_ms` = request → fill) |
+| `shown` | banner impression / interstitial actually displayed |
+| `failed` | asked and refused, `reason` = `no_fill` \| `network` \| `internal` \| `invalid_request` \| `show_failed` \| `other` |
+| `blocked` | we never asked: `no_consent` (banner + interstitial at init), `no_ad_unit` (interstitial placeholder) |
+
+One event name with a `stage` parameter, not five event names: the console reports on `ad_funnel`
+filtered by stage, and a new stage never needs a new registration. `reason` is always one of the
+labels above — never `error.message`, which is high-cardinality and can carry a request id — and
+`adFailureReason` maps the four Google Mobile Ads codes, with everything else collapsing to `other`
+so one unknown code cannot turn a report into hundreds of rows.
+
+**Where the calls are** (`lib/core/ads/ad_service.dart`): banner `requested` before `load()`,
+`filled` / `failed` in the banner listener (fill latency measured from `_bannerRequestedAt`), `shown`
+in `onAdImpression`; interstitial `requested` before `load()`, `filled` / `failed` in
+`InterstitialAdLoadCallback`, `shown` in `onAdShownFullScreenContent`, `failed` with `show_failed`
+in `onAdFailedToShowFullScreenContent`. The `no_ad_unit` case is logged once per process: it is a
+permanent property of this build, not something an answer should spam.
+
+**Reading it.** `requested` flat while `filled` drops → inventory/geo. `blocked/no_consent` high →
+the UMP message or the consent gate is wrong. `failed/network` high with `no_fill` low → the device
+is filtering ad domains. `filled` high but `shown` low → we are loading ads we never place, i.e. the
+banner is being unmounted by the excluded screens.
+
+Tests: 4 in `test/core/ads/ad_telemetry_test.dart` (the code → label map, unknown codes → `other`,
+no label may carry a digit, the stage/placement names). Suite 149/149 after this change (145 + 4).

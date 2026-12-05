@@ -7,6 +7,9 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 
 ## [Unreleased]
 
+### Added
+- **The ad funnel is measured from our side, not only inside AdMob.** `ad_funnel` records one event per step — `requested` → `filled` → `shown` — with `placement` (`banner` / `interstitial`), a `latency_ms` fill time, and the coarse `oem_family` the reminder events already carry. The two ways the funnel stops early are named separately because they are different problems: `blocked` (we never asked — `no_consent`, or the interstitial unit is still a placeholder) and `failed` (we asked and were refused, labelled `no_fill` / `network` / `internal` / `invalid_request`, never with an error message). AdMob's own report cannot distinguish those, so a revenue drop was previously unattributable.
+
 ### Changed
 - **Reminders now lean toward the cards you get wrong.** The draw was uniform: any question not used this week was equally likely, so a card answered correctly five minutes ago competed on equal terms with one you had just missed. The pick now weights each question from the practice history already in the database — answered wrong last time is highest, never answered is equally high, and a correct answer fades in influence as it ages (a day, three days, a week, three weeks). A question with five or more answers at 80%+ correct is damped further. The weighting only decides *inside* the pool the existing rules already choose (unused this week, never twice in a day), and an empty history for every card consumes exactly the same random draw as before, so a new user's schedule is unchanged. No schema change, no sync change: `score_records` already held the answers.
 
