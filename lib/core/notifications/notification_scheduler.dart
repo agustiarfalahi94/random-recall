@@ -3,6 +3,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../models/question_practice.dart';
 import 'draw_weighting.dart';
+import 'review_schedule.dart';
 import 'schedule_mode.dart';
 
 /// A single computed notification slot: when to fire and which question to show.
@@ -36,14 +37,19 @@ class NotificationScheduler {
   ///   2. Slots are evenly spaced within [startHour, endHour) with small jitter.
   ///   3. No question repeats within the same day.
   ///   4. Questions unused this week are preferred over week-repeats.
-  ///   5. Slots whose time has already passed [now] are excluded.
-  ///   6. Inside whichever pool rule 4 lands on, cards answered correctly
+  ///   5. A card whose review interval has elapsed is drawn before a card that
+  ///      is not due yet (see `review_schedule.dart`). The user's window and
+  ///      daily count are unchanged: when there are fewer due cards than slots,
+  ///      the rest of the day is topped up from the cards that are not due.
+  ///   6. Slots whose time has already passed [now] are excluded.
+  ///   7. Inside whichever pool rules 4–5 land on, cards answered correctly
   ///      recently are less likely to be picked than cards answered wrong or
   ///      never answered — see `draw_weighting.dart`.
   ///
-  /// [practiceHistory] is optional. An empty map reproduces the old uniform
-  /// draw exactly, so callers that have no history (or a brand-new user) see no
-  /// change in behaviour. [random] can be injected for deterministic tests.
+  /// [practiceHistory] is optional. An empty map means "every card is due and
+  /// equally weighted", which reproduces the old uniform draw exactly, so a
+  /// brand-new user's schedule is unchanged. [random] can be injected for
+  /// deterministic tests.
   static List<ScheduledSlot> computeSlots({
     required bool randomAnytime,
     required int startHour,
@@ -194,18 +200,35 @@ class NotificationScheduler {
     Map<int, QuestionPractice> practice,
     DateTime now,
   ) {
-    int? drawFrom(List<int> pool) =>
-        pickWeighted(candidates: pool, practice: practice, rng: rng, now: now);
+    int? drawFrom(Iterable<int> pool) => pickWeighted(
+      candidates: pool.toList(),
+      practice: practice,
+      rng: rng,
+      now: now,
+    );
 
-    // Prefer: not used this week AND not used today
-    final preferred = all
-        .where((id) => !weekUsed.contains(id) && !dayUsed.contains(id))
-        .toList();
-    if (preferred.isNotEmpty) return drawFrom(preferred);
+    // The cards whose interval has elapsed come first — that is what makes the
+    // schedule per-card instead of a plain rotation. Inside the due group the
+    // week/day rules still apply, so a due card is never shown twice in one day.
+    final due = all.where((id) => isReviewDue(practice[id], now));
 
-    // Fallback: not used today (allow week repeat)
-    final dayFresh = all.where((id) => !dayUsed.contains(id)).toList();
-    if (dayFresh.isNotEmpty) return drawFrom(dayFresh);
+    for (final pool in [
+      due.where((id) => !weekUsed.contains(id) && !dayUsed.contains(id)),
+      due.where((id) => !dayUsed.contains(id)),
+    ]) {
+      final candidates = pool.toList();
+      if (candidates.isNotEmpty) return drawFrom(candidates);
+    }
+
+    // Not enough due cards to fill the slot: top up from everything else, so the
+    // user's chosen frequency and window are never shortened by the schedule.
+    for (final pool in [
+      all.where((id) => !weekUsed.contains(id) && !dayUsed.contains(id)),
+      all.where((id) => !dayUsed.contains(id)),
+    ]) {
+      final candidates = pool.toList();
+      if (candidates.isNotEmpty) return drawFrom(candidates);
+    }
 
     // Final Fallback: Pool exhausted for today. Return any question from the
     // total pool to satisfy the requested frequency.

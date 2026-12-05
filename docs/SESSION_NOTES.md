@@ -1042,6 +1042,11 @@ already built. That distinction is the open decision in the spaced-repetition di
 real due-date scheduler vs. keep the tilt and defend the claim vs. drop the claim), and this change
 is deliberately written to be either the final answer or the fill rule under a real scheduler.
 
+> **Superseded by §33 (2026-12-05).** A real due-date schedule now sits on top of this tilt:
+> `review_schedule.dart` derives a per-card interval from the streak in `score_records` and the
+> scheduler draws due cards first. Everything below still describes how the card is chosen *inside*
+> a due pool; it is no longer the whole rule.
+
 **The rule** (`lib/core/notifications/draw_weighting.dart`, pure):
 
 | History | Weight |
@@ -1255,3 +1260,73 @@ re-authentication.
 **Not verified, and it blocks the upload.** Whether any real account signed in with a phone provider.
 That is a Firebase Authentication console check, not something the repo can answer, and such an
 account cannot sign in at all after this change.
+
+## 33. SRS-lite: a due date per card, derived not stored (2026-12-05)
+
+The 1.1.x reminder draw (§26) decided *who wins* inside a pool, but nothing made a card return
+later because it was recalled well — every card was in the draw every week regardless. The store
+copy has said "spaced repetition" since the listing was written. This closes that gap with the
+smallest change that makes the sentence true, and deliberately not with SM-2.
+
+**The decision (option A).** Ladder 1 → 3 → 7 → 16 → 35 → 75 days by *consecutive* correct
+answers; a wrong answer → 1 day; never answered → due now. No per-card ease factor, no grade
+scale, no stored interval. The user's window and daily count are untouched: those are the user's,
+not the scheduler's.
+
+**Where the interval lives.** Not in a column. `reviewIntervalDays(streak)` adds a step to
+`score_records`' newest `answered_at` for that card, and `isReviewDue` compares it with now. That
+choice removes four pieces of work at once:
+
+- no schema bump (`_dbVersion` stays **5**) and no migration;
+- no Firestore field, so `sync_service` pushes and restores the same documents as before — and
+  since restore already replays the **full** score history, a new phone produces the same due
+  dates with zero defaulting code;
+- undo works for free: `_undoGrade` deletes the newest `score_records` row, which is exactly the
+  row the streak was counted from;
+- two devices cannot disagree about a schedule neither of them stores.
+
+**What migrates: nothing.** A user who updates opens the app with their existing answer history,
+which is already the schedule: a card answered right six times in a row becomes due in 75 days, a
+card they never touched is due in the first slot. The 8-day look-ahead is rebuilt on the next
+reschedule, as it already was.
+
+**Files.**
+
+- `lib/core/notifications/review_schedule.dart` (new, pure): `kReviewIntervalDays`,
+  `reviewIntervalDays`, `reviewDueAt`, `isReviewDue`.
+- `lib/models/question_practice.dart`: `consecutiveCorrect` (default 0 = wrong-or-unknown).
+- `lib/core/database/database_helper.dart`: `getQuestionPractice()` is now **one** ordered pass
+  (`orderBy: 'question_id ASC, answered_at DESC, id DESC'`) instead of a `GROUP BY` plus a
+  newest-200 window. The first row of a group is the latest answer; the leading run of correct
+  rows is the streak. The `recentAnswers` window is gone: the old design silently lost
+  `lastWasCorrect` for any question whose last answer was older than the 200 newest rows, and a
+  streak cannot be truncated that way.
+- `lib/core/notifications/notification_scheduler.dart`: `_pickQuestion` draws due & unused-this-week
+  → due & unused-today → all & unused-this-week → all & unused-today → anything. The last three
+  tiers are the old behaviour, which is what keeps the daily count full when fewer cards are due
+  than slots.
+- `lib/core/notifications/draw_weighting.dart`: unchanged. It now decides *which* due card wins.
+
+**Compatibility was the constraint, and the old tests enforce it.** An empty history marks every
+card due, so tier 1 is exactly the pool the old code built, and `pickWeighted` still consumes one
+`nextInt` for an even pool — `no history of any kind produces the same schedule as before` and all
+16 determinism tests pass untouched. The weighting test that puts a wrong card ahead on repeat days
+still passes because every card there is *not* due (all answered within a day).
+
+**Gotcha found: a `group()` body runs at declaration time.** The first draft built
+`tz.TZDateTime(tz.local, ...)` as a group-level `final`; the whole file then failed to load with
+`Field '_local@…' has not been initialized`, because `setUpAll(tz_data.initializeTimeZones)` had
+not run yet. Build the zone-dependent instant inside the helper, as `draw_weighting_test.dart`
+already did.
+
+**Tests (11, `test/core/notifications/review_schedule_test.dart`)**: the ladder table and its
+clamping, never-answered due now, a wrong answer due the next day (not the same minute), a
+three-in-a-row card waiting exactly seven days, a wrong answer dropping a strong card back to one
+day, a due card beating an equally weighted not-due card for a whole week, the daily count being
+topped up when only one of three cards is due, the due card leading the day it appears on, and a
+full week still being scheduled when every card sits on a 75-day interval. Whole suite 156/156
+(145 on `develop` + 11).
+
+**Where the claim stands.** `tools/claims.json` `spaced-repetition` now lists
+`review_schedule.dart` and its test under `proven_by`, and the note describes a real due-date
+schedule instead of disclaiming one.
