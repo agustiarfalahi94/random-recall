@@ -1591,10 +1591,13 @@ project does not have.
 empty the page hides the form, says the form is not on yet, and keeps the email route. Nothing
 breaks if the owner never fills it in.
 
-**Setup the owner must do once.** Add a Web app in Firebase project settings and paste `apiKey`,
-`authDomain`, `projectId` and `appId` into `site/privacy/firebase-config.js`. Check that App Check
-enforcement for Firestore is off for web traffic; an enforced App Check rejects a browser with no
-token and the page shows "The server refused the request".
+**Setup, done the same day.** `firebase apps:create web delete-account-page` added the Web app
+`1:737631418905:web:a01175c2c8c7809981c888`, and `firebase apps:sdkconfig WEB <id>` printed the four
+public values now in both copies of `firebase-config.js`. A wrong-password sign-in on the live page
+returns "That email and password do not match an account", which proves the key is accepted and the
+Auth endpoint answers. Still open: the Google popup has not been tried, and App Check enforcement
+for Firestore is unverified — an enforced App Check rejects a browser with no token and the page
+says "The server refused the request".
 
 **The runbook.** `store/DEPLOYMENT_RUNBOOK.md` is the fixed path: permissions Tama must grant, the
 one-time App content and store settings, the five files to send per release, the upload steps, the
@@ -1602,6 +1605,5 @@ five device checks, and the failure table. The owner holds only `Manage store pr
 `Manage policy declarations` is still missing, so the runbook writes every such step as a request
 to Tama.
 
-**Not covered.** The form has not been run in a browser against the live project: no Web app
-config exists yet, so the page showed the unconfigured state. Do A5 in the runbook before a
-release depends on it.
+**Not covered.** No account has actually been deleted through the form: that needs a real test
+account and a real password. Do A5 in the runbook before a release depends on it.
