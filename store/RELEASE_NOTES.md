@@ -9,6 +9,37 @@ names, no test counts, no build jargon.
 
 ---
 
+## 1.2.1 (59) — DRAFT, not uploaded
+
+> Written 2026-12-05. `pubspec.yaml` reads `1.2.1+59`. This block folds the never-uploaded 1.2.0
+> draft together with the interval cap, so there is one upload instead of two. Paste it only after
+> the `release/1.2.1` PR has merged into `main`, the AAB is built from that commit, and that build
+> has been checked once on the Internal testing track.
+
+**en-US**
+
+```
+Questions now come back when they are due, and never later than their turn in the queue. A card you
+get right waits longer each time — a day, then three, then a week — and a card you get wrong comes
+back sooner. The hours and the daily count you picked are unchanged.
+
+If reminders arrive late or not at all, Settings → Reminder reliability shows which phone setting is
+stopping them and opens the screen where you fix it.
+```
+
+**id-ID**
+
+```
+Pertanyaan kini kembali saat sudah waktunya, dan tidak pernah lewat dari gilirannya dalam antrean.
+Kartu yang kamu jawab benar menunggu lebih lama setiap kali — sehari, lalu tiga hari, lalu seminggu —
+sedangkan kartu yang salah kembali lebih cepat. Jam dan jumlah harian yang kamu pilih tidak berubah.
+
+Kalau pengingat terlambat atau tidak muncul, Pengaturan → Keandalan pengingat kini menunjukkan
+pengaturan ponsel yang menghalanginya dan membuka layar untuk memperbaikinya.
+```
+
+---
+
 ## 1.1.1 (58) — DRAFT, not uploaded
 
 > Written 2026-12-03. `pubspec.yaml` already reads `1.1.1+58`; do not paste this into the Play

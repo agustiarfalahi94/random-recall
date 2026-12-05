@@ -358,7 +358,10 @@ def check_alignment(report: Report, bundle: Path | None) -> None:
                 "--release`)",
             )
             return
-        bundle = candidates[1] if len(candidates) > 1 else candidates[0]
+        # DEFAULT_BUNDLES is ordered by preference: the AAB is the Play upload
+        # artifact. Picking the last candidate instead let a stale app-release.apk
+        # from an earlier build be inspected while the fresh bundle was ignored.
+        bundle = candidates[0]
 
     if not bundle.exists():
         report.add("16 KB alignment", False, f"{bundle} does not exist", "")

@@ -4,7 +4,7 @@
 
 ## Project
 
-- Random Recall — Flutter quiz/notification app. v1.1.1+58 · Flutter 3.41.6 · Firebase (Auth, Firestore, Storage, Analytics, Crashlytics, Performance, Remote Config, App Check) · AdMob (**enabled** — `kAdsEnabled = true`; ads are the only revenue) · sqflite · provider · l10n EN/ID · Android-first (`com.inkpebble.randomrecall`).
+- Random Recall — Flutter quiz/notification app. v1.2.1+59 · Flutter 3.41.6 · Firebase (Auth, Firestore, Storage, Analytics, Crashlytics, Performance, Remote Config, App Check) · AdMob (**enabled** — `kAdsEnabled = true`; ads are the only revenue) · sqflite · provider · l10n EN/ID · Android-first (`com.inkpebble.randomrecall`).
 - **One full version, no subscription.** Every feature is unlocked for every user; there is no paywall, no entitlement, and no IAP SDK.
 - **Version scheme `MAJOR.MINOR.PATCH`** — the major number moved to `1` because the app is live on Play for real users; a minor bump marks a major fix (the Google Sign-In repair that made cloud backup work again); a patch bump marks the minor fixes and stability work that keep the next upload from regressing. The `+N` build number still rises by exactly one per store upload.
 
@@ -14,6 +14,7 @@
 - Feature/fix work: branch off `develop` → PR into `develop`.
 - Release: branch `release/X.Y.Z` → PR into `main` → merge → annotated tag `vX.Y.Z` → push tag. Then PR the same branch back into `develop` (the merge does not carry over by itself).
 - **`main` must already contain every fix before anything is uploaded to Play.** The release PR (`release/X.Y.Z` ← `develop`) is what puts them there: merge it into `main`, tag that commit, and build the upload AAB from it. Never upload an AAB built from `develop` or a feature branch that `main` does not contain — the store build would disagree with the repository, and any hotfix would have to be replayed twice.
+- **Every upload lands on the Internal testing track first.** Build the AAB from the tagged `main` commit, upload it to *Internal testing* rather than production, install that exact build from Play on a device, and check it once there — it installs, it opens, sign-in works, one reminder fires. Promote the same release to production only after that. Nothing reaches production having been tried for the first time in production.
 - CI runs on `v*` tags and on PRs only — a plain branch push builds nothing. A PR labelled `preflight-dry-run` (or a manual run from the Actions tab, once the workflow is on `main`) also builds the release AAB and runs `tools/preflight.py --dry-run`, so the release gate can be tested without a tag.
 - CI is strict: `flutter analyze` (0 issues required), format check, en/id ARB parity (`tools/check_arb_parity.py`), the full test suite, debug APK compile check, and on a `v*` tag `tools/preflight.py` as a release gate plus a release APK **and** release AAB attached to a GitHub Release (the AAB is the Play upload artifact).
 
@@ -32,6 +33,22 @@ certificates plus the `serverClientId` client in `google-services.json`, 16 KB a
 64-bit `.so` in the built bundle, and Play's character limits on the `store/` copy. Run it after
 `flutter build appbundle --release` and before `git tag`. It exits 1 with the failing line; never
 tag past a FAIL by "fixing" the check — bump the version or rebuild the bundle.
+
+## Release evidence
+
+Three habits that keep "it passed locally" from being read as "it shipped correctly":
+
+- **Verify the published artifact, not the local build.** After a `v*` tag publishes, download the
+  APK/AAB *from that tag* and check it against what was reviewed: `versionName`/`versionCode`, the
+  release certificate, and its SHA-256 against the digest the release claims. A local
+  `flutter build` proves the source compiles; it does not prove the file strangers download is that
+  build.
+- **A scoped fix gets a scoped re-review.** Review the amended diff against the commit that was
+  reviewed before, not the whole branch again, and re-run only the gate that could have moved.
+  Restarting everything hides what the fix touched; reviewing nothing hides whether it holds.
+- **Carry the limits forward, in writing.** Whatever the session could not check — no device, no
+  Play upload, no sign-in on a real account — goes in that release's "Not covered" line in
+  `docs/SESSION_NOTES.md`, so the next session inherits the gap instead of assuming a test happened.
 
 ## Device testing hygiene (required)
 

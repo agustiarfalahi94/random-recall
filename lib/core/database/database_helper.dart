@@ -401,24 +401,20 @@ class DatabaseHelper {
     return id;
   }
 
-  /// Per-question practice history for the reminder draw, in two queries.
+  /// Everything the reminder draw and the review schedule need, in one query.
   ///
-  /// The aggregate gives every answered question its last answer time and its
-  /// right/wrong tally. The second query reads only the most recent
-  /// [recentAnswers] rows, newest first, so the first row seen for a question is
-  /// its latest answer — enough to know whether the user got it wrong last time
-  /// without loading the whole history or depending on a SQLite version that has
-  /// window functions. A question whose last answer predates that window simply
-  /// arrives without `lastWasCorrect`, which only makes the draw more cautious.
-  /// Everything the reminder draw and the review schedule need, in one pass.
+  /// Rows come back grouped by question and newest first inside the group, so
+  /// the first row of a group is that question's latest answer (`lastAnsweredAt`,
+  /// `lastWasCorrect`) and the leading run of correct rows is its streak
+  /// (`consecutiveCorrect`), which the review ladder turns into a due date. One
+  /// ordered pass instead of an aggregate plus a recent-answers read, and no
+  /// dependency on a SQLite version with window functions.
   ///
-  /// One query instead of two: rows come back grouped by question and newest
-  /// first inside the group, so the first row of a group is that question's
-  /// latest answer (`lastAnsweredAt`, `lastWasCorrect`) and the leading run of
-  /// correct rows is its streak (`consecutiveCorrect`), which the review ladder
-  /// turns into a due date. Ordering by `answered_at` then `id` keeps two
-  /// answers stamped in the same millisecond in insertion order, so an undo that
-  /// deletes the newest row really does shorten the history it is counted from.
+  /// Ordering by `answered_at` then `id` keeps two answers stamped in the same
+  /// millisecond in insertion order, so an undo that deletes the newest row
+  /// really does shorten the history it is counted from. `answered_at` is the
+  /// ISO-8601 string `ScoreRecord.toMap` writes — the same shape a restore
+  /// copies back — which sorts chronologically as text.
   Future<Map<int, QuestionPractice>> getQuestionPractice() async {
     final db = await database;
     final rows = await db.query(
