@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../models/category.dart';
 import '../../models/question.dart';
+import '../../models/question_practice.dart';
 import '../../models/score_record.dart';
 
 class DatabaseHelper {
@@ -398,6 +399,59 @@ class DatabaseHelper {
     );
     _updateController.add(null);
     return id;
+  }
+
+  /// Per-question practice history for the reminder draw, in two queries.
+  ///
+  /// The aggregate gives every answered question its last answer time and its
+  /// right/wrong tally. The second query reads only the most recent
+  /// [recentAnswers] rows, newest first, so the first row seen for a question is
+  /// its latest answer — enough to know whether the user got it wrong last time
+  /// without loading the whole history or depending on a SQLite version that has
+  /// window functions. A question whose last answer predates that window simply
+  /// arrives without `lastWasCorrect`, which only makes the draw more cautious.
+  Future<Map<int, QuestionPractice>> getQuestionPractice({
+    int recentAnswers = 200,
+  }) async {
+    final db = await database;
+    final aggregates = await db.rawQuery('''
+      SELECT
+        question_id                      AS question_id,
+        MAX(answered_at)                 AS last_answered_at,
+        COUNT(*)                         AS total,
+        SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) AS correct
+      FROM $_tableScoreRecords
+      GROUP BY question_id
+    ''');
+
+    final lastCorrect = <int, bool>{};
+    final recent = await db.query(
+      _tableScoreRecords,
+      columns: ['question_id', 'is_correct'],
+      orderBy: 'answered_at DESC',
+      limit: recentAnswers,
+    );
+    for (final row in recent) {
+      lastCorrect.putIfAbsent(
+        row['question_id'] as int,
+        () => (row['is_correct'] as int) == 1,
+      );
+    }
+
+    final practice = <int, QuestionPractice>{};
+    for (final row in aggregates) {
+      final questionId = row['question_id'] as int;
+      practice[questionId] = QuestionPractice(
+        questionId: questionId,
+        lastAnsweredAt: DateTime.tryParse(
+          row['last_answered_at']?.toString() ?? '',
+        ),
+        lastWasCorrect: lastCorrect[questionId],
+        totalAnswers: (row['total'] as num?)?.toInt() ?? 0,
+        correctAnswers: (row['correct'] as num?)?.toInt() ?? 0,
+      );
+    }
+    return practice;
   }
 
   Future<List<ScoreRecord>> getAllScoreRecords({int? categoryId}) async {

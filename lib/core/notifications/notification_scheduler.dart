@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../models/question_practice.dart';
+import 'draw_weighting.dart';
 import 'schedule_mode.dart';
 
 /// A single computed notification slot: when to fire and which question to show.
@@ -35,8 +37,13 @@ class NotificationScheduler {
   ///   3. No question repeats within the same day.
   ///   4. Questions unused this week are preferred over week-repeats.
   ///   5. Slots whose time has already passed [now] are excluded.
+  ///   6. Inside whichever pool rule 4 lands on, cards answered correctly
+  ///      recently are less likely to be picked than cards answered wrong or
+  ///      never answered — see `draw_weighting.dart`.
   ///
-  /// [random] can be injected for deterministic unit tests.
+  /// [practiceHistory] is optional. An empty map reproduces the old uniform
+  /// draw exactly, so callers that have no history (or a brand-new user) see no
+  /// change in behaviour. [random] can be injected for deterministic tests.
   static List<ScheduledSlot> computeSlots({
     required bool randomAnytime,
     required int startHour,
@@ -45,6 +52,7 @@ class NotificationScheduler {
     required Set<int> activeDays,
     required tz.TZDateTime now,
     required List<int> questionIds,
+    Map<int, QuestionPractice> practiceHistory = const {},
     Random? random,
   }) {
     if (questionIds.isEmpty || frequency <= 0) return [];
@@ -81,7 +89,14 @@ class NotificationScheduler {
       final dayQuestionIds = <int>[];
 
       for (int slot = 0; slot < dailyFrequency; slot++) {
-        final picked = _pickQuestion(questionIds, weekUsedIds, dayUsedIds, rng);
+        final picked = _pickQuestion(
+          questionIds,
+          weekUsedIds,
+          dayUsedIds,
+          rng,
+          practiceHistory,
+          now,
+        );
         if (picked != null) {
           dayQuestionIds.add(picked);
           dayUsedIds.add(picked);
@@ -176,19 +191,24 @@ class NotificationScheduler {
     Set<int> weekUsed,
     Set<int> dayUsed,
     Random rng,
+    Map<int, QuestionPractice> practice,
+    DateTime now,
   ) {
+    int? drawFrom(List<int> pool) =>
+        pickWeighted(candidates: pool, practice: practice, rng: rng, now: now);
+
     // Prefer: not used this week AND not used today
     final preferred = all
         .where((id) => !weekUsed.contains(id) && !dayUsed.contains(id))
         .toList();
-    if (preferred.isNotEmpty) return preferred[rng.nextInt(preferred.length)];
+    if (preferred.isNotEmpty) return drawFrom(preferred);
 
     // Fallback: not used today (allow week repeat)
     final dayFresh = all.where((id) => !dayUsed.contains(id)).toList();
-    if (dayFresh.isNotEmpty) return dayFresh[rng.nextInt(dayFresh.length)];
+    if (dayFresh.isNotEmpty) return drawFrom(dayFresh);
 
     // Final Fallback: Pool exhausted for today. Return any question from the
     // total pool to satisfy the requested frequency.
-    return all[rng.nextInt(all.length)];
+    return drawFrom(all) ?? all[rng.nextInt(all.length)];
   }
 }

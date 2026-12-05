@@ -1027,3 +1027,55 @@ No `lib/` or `test/` file touched in §25's docs work; only `pubspec.yaml` moved
    window re-anchors — a guarantee, not a fixed bug. Sign-in changed from "sturdier" to "clearer",
    because the change is failure *reporting*, not reliability. Blocks are now 324 (en) / 339 (id)
    characters; every literal that quoted 306 / 353 was regenerated from the block itself.
+
+## 26. The reminder draw leans toward what you got wrong (2026-12-04)
+
+Until now the draw was uniform: `_pickQuestion` preferred questions not used this week, then not
+used today, then anything, and inside each of those pools it called `rng.nextInt(pool.length)`.
+A card answered correctly five minutes ago competed on identical terms with one just missed — the
+only protection was the weekly no-repeat, which is oblivious to how the answer went.
+
+**Why it is not (yet) spaced repetition.** `questions` has no per-card schedule state — no interval,
+no due date, no ease — so nothing makes a card return *later* because it was recalled well. What
+shipped here is a tilt, not a schedule: it decides who wins inside the pool the existing rules
+already built. That distinction is the open decision in the spaced-repetition discussion (make it a
+real due-date scheduler vs. keep the tilt and defend the claim vs. drop the claim), and this change
+is deliberately written to be either the final answer or the fill rule under a real scheduler.
+
+**The rule** (`lib/core/notifications/draw_weighting.dart`, pure):
+
+| History | Weight |
+|---|---|
+| Never answered | 3.0 |
+| Answered **wrong** last | 3.0 |
+| Correct, < 1 day ago | 0.5 |
+| Correct, < 3 days | 1.0 |
+| Correct, < 7 days | 1.5 |
+| Correct, < 21 days | 2.0 |
+| Correct, older | 2.5 |
+| …and ≥ 5 answers at ≥ 80% correct | × 0.7 |
+
+**The compatibility trick.** `pickWeighted` checks whether every candidate carries the same weight
+and, if so, calls `rng.nextInt(n)` — one draw, the exact call the old code made. So a brand-new user
+(or an all-equal pool) produces a bit-identical schedule for the same seed; the test
+`no history of any kind produces the same schedule as before` builds both an empty map and an
+all-answered-correctly map and requires identical question sequences.
+
+**Where the history comes from.** `DatabaseHelper.getQuestionPractice()` — two queries per
+reschedule, not per slot: one `GROUP BY question_id` aggregate for last answer time and the
+tally, and the newest 200 `score_records` rows to learn *whether the last answer was correct*
+(the first row seen for a question is its latest, so no window functions and no SQLite version
+dependency). A question whose last answer predates those 200 rows arrives without
+`lastWasCorrect`, which only makes the draw more cautious. No schema change, no sync change —
+`score_records` already held this.
+
+**Tests (12, `test/core/notifications/draw_weighting_test.dart`)**: the weight table above, the
+strong-record damping (and that a *bad* record is not damped), the one-`nextInt` equivalence
+across five seeds, a wrong-now card beating a right-now card ~6:1 over 500 draws, an unknown id in
+the history map being ignored, the identical-schedule guarantee, a wrong card recurring on
+repeat days, and no card twice in one day. Whole suite 145/145 after this change (133 + 12).
+
+**First draft failed and taught the assertion.** The wrong-vs-right test originally compared a
+9-day-old correct answer (weight 2.0) against a wrong one (3.0) and demanded a 2× margin; 500
+draws gave 294:206, which is the correct 3:2 and a wrong test. The fixture is now "answered right
+two hours ago" so the expected ratio really is 6:1.
