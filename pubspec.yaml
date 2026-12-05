@@ -1,6 +1,6 @@
 name: random_recall
 description: A random recall quiz notification app.
-version: 1.2.1+59
+version: 1.2.2+60
 publish_to: 'none'
 
 environment:
