@@ -99,6 +99,16 @@ class NotificationScheduler {
 
       if (!activeDays.contains(weekday)) continue;
 
+      // Due dates move during the week: a card answered today on a one-day step
+      // is due tomorrow, and tomorrow's slots have to see that. Judging every
+      // day's draw against `now` froze the due pool at build time, so a card that
+      // came due mid-week was "not due" on the very day it should lead — and the
+      // recency weight then ranked it *below* the cards it had just overtaken.
+      // Anchoring each day to the day being filled (never earlier than `now`) is
+      // the safe direction: a card can be counted due up to one window early,
+      // never late.
+      final drawNow = targetDate.isAfter(now) ? targetDate : now;
+
       // Pick distinct questions for this day
       final dayUsedIds = <int>{};
       final dayQuestionIds = <int>[];
@@ -110,7 +120,7 @@ class NotificationScheduler {
           dayUsedIds,
           rng,
           practiceHistory,
-          now,
+          drawNow,
           maxIntervalDays,
         );
         if (picked != null) {
