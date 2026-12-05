@@ -13,8 +13,10 @@ import 'package:firebase_performance/firebase_performance.dart';
 import '../config/remote_config_service.dart';
 import '../database/database_helper.dart';
 import '../../models/question.dart';
+import '../services/analytics_service.dart';
 import '../streak/streak_service.dart';
 import 'notification_scheduler.dart';
+import 'schedule_mode.dart';
 
 class NotificationService {
   NotificationService._internal();
@@ -510,6 +512,17 @@ class NotificationService {
         canScheduleExact: canScheduleExact,
       );
 
+      // Telemetry: what we asked the OS to deliver. Logged per slot so the
+      // intended fire time is on record before delivery can go wrong; a later
+      // `reminder_shown` for the same slot is the delivery side of the ratio.
+      AnalyticsService.instance
+          .trackReminderScheduled(
+            scheduledAt: scheduledDate,
+            slotIndex: slot.slotIndex,
+            exactScheduling: canScheduleExact,
+          )
+          .ignore();
+
       if (i == 0) {
         // log only the first one
         debugPrint(
@@ -523,6 +536,126 @@ class NotificationService {
     debugPrint(
       'NotificationService: Successfully batched ${slots.length} alarms to Android.',
     );
+  }
+
+  // ── Delivery telemetry ────────────────────────────────────────────────────
+
+  /// Reports reminders that were scheduled earlier and have now fired.
+  ///
+  /// There is no delivery callback on Android, so this is an observation pass:
+  /// every mirror entry whose time has passed and that we have not reported yet
+  /// is logged once as `reminder_shown`, then stamped with `shown_at` so it is
+  /// never counted twice. An entry counts as delivered if the OS still holds it
+  /// in the tray, or (MIUI/HyperOS, where the tray reads back empty) if it fired
+  /// within the last 24 h. The delay is therefore an upper bound on lateness,
+  /// not an exact measurement.
+  ///
+  /// Called once per cold start after [init] and before
+  /// [handleNotificationLaunch]; capped per run so a large backlog cannot flood
+  /// Analytics at startup.
+  Future<void> logDeliveredReminders() async {
+    const maxEventsPerRun = 25;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('notif_schedule_mirror');
+      if (raw == null) return;
+
+      final list = List<Map<String, dynamic>>.from(jsonDecode(raw));
+      final now = DateTime.now();
+      final cutoff = now.subtract(const Duration(hours: 24));
+
+      var trayIds = <int>{};
+      try {
+        final active = await _plugin.getActiveNotifications();
+        trayIds = active.map((n) => n.id).whereType<int>().toSet();
+      } catch (_) {
+        // Tray not readable (plugin not ready) — fall back to the clock rule.
+      }
+
+      var logged = 0;
+      for (final entry in list) {
+        if (logged >= maxEventsPerRun) break;
+        if (entry['shown_at'] != null) continue;
+
+        final scheduled = DateTime.tryParse(entry['time'] as String? ?? '');
+        final notifId = entry['notif_id'] as int?;
+        if (scheduled == null || notifId == null) continue;
+        if (!scheduled.isBefore(now)) continue; // not due yet
+
+        final stillInTray = trayIds.contains(notifId);
+        if (!stillInTray && scheduled.isBefore(cutoff)) continue;
+
+        AnalyticsService.instance
+            .trackReminderShown(
+              scheduledAt: scheduled,
+              observedAt: now,
+              stillInTray: stillInTray,
+            )
+            .ignore();
+        entry['shown_at'] = now.millisecondsSinceEpoch;
+        logged++;
+      }
+
+      if (logged > 0) {
+        await prefs.setString('notif_schedule_mirror', jsonEncode(list));
+        debugPrint(
+          'NotificationService: Reported $logged delivered reminders.',
+        );
+      }
+    } catch (e) {
+      debugPrint('NotificationService: logDeliveredReminders error: $e');
+    }
+  }
+
+  /// Intended fire time for a notification ID, from the schedule mirror.
+  /// Null when the entry is gone (older build, reschedule, deleted question).
+  Future<DateTime?> _scheduledTimeFor(int? notificationId) async {
+    if (notificationId == null) return null;
+    try {
+      for (final entry in await getMirrorLog()) {
+        if (entry['notif_id'] == notificationId) {
+          return DateTime.tryParse(entry['time'] as String? ?? '');
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Stamps a mirror entry as already accounted for, so the startup pass does
+  /// not report the same reminder as shown after the user already tapped it.
+  Future<void> _markEntryShown(int? notificationId) async {
+    if (notificationId == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('notif_schedule_mirror');
+      if (raw == null) return;
+      final list = List<Map<String, dynamic>>.from(jsonDecode(raw));
+      var changed = false;
+      for (final entry in list) {
+        if (entry['notif_id'] != notificationId) continue;
+        if (entry['shown_at'] != null) continue;
+        entry['shown_at'] = DateTime.now().millisecondsSinceEpoch;
+        changed = true;
+      }
+      if (changed) {
+        await prefs.setString('notif_schedule_mirror', jsonEncode(list));
+      }
+    } catch (e) {
+      debugPrint('NotificationService: _markEntryShown error: $e');
+    }
+  }
+
+  /// Logs an organic reminder tap together with its delivery lag.
+  Future<void> _logReminderTap({
+    required int? notificationId,
+    required int? questionId,
+  }) async {
+    final scheduledAt = await _scheduledTimeFor(notificationId);
+    await AnalyticsService.instance.trackNotificationTapped(
+      scheduledAt: scheduledAt,
+      questionId: questionId,
+    );
+    await _markEntryShown(notificationId);
   }
 
   /// Returns the number of currently pending (not-yet-fired) notifications.
@@ -803,9 +936,7 @@ class NotificationService {
 
     try {
       await scheduleWith(
-        canScheduleExact
-            ? AndroidScheduleMode.exactAllowWhileIdle
-            : AndroidScheduleMode.inexactAllowWhileIdle,
+        chooseScheduleMode(canScheduleExact: canScheduleExact),
       );
     } catch (e) {
       debugPrint(
@@ -887,6 +1018,12 @@ class NotificationService {
     // Mark as handled so handleNotificationLaunch() doesn't push a second
     // screen for the same tap (double-navigation on MIUI/HyperOS background starts).
     _notificationNavigationHandled = true;
+    if (!isTest) {
+      _logReminderTap(
+        notificationId: response.id,
+        questionId: questionId,
+      ).ignore();
+    }
     // Pop everything back to root before pushing the answer screen.
     navigator.popUntil((route) => route.isFirst);
     navigator.pushNamed(
@@ -916,6 +1053,13 @@ class NotificationService {
     // Match the logic in _onNotificationTapped to handle test vs real notifications
     final isTest = payload.startsWith('test:');
     final questionId = int.tryParse(isTest ? payload.substring(5) : payload);
+
+    if (!isTest) {
+      _logReminderTap(
+        notificationId: details?.notificationResponse?.id,
+        questionId: questionId,
+      ).ignore();
+    }
 
     navigatorKey?.currentState?.pushNamed(
       isTest ? '/question_practice' : '/question',

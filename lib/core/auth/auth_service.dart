@@ -75,6 +75,39 @@ class AuthService {
         hasPhone: user.phoneNumber != null,
       );
 
+  /// Codes that mean "the user chose not to finish", not "this failed".
+  /// A back-press on the account sheet, a flow interrupted by another app and
+  /// a missing Activity are all non-results, and none of them is worth a
+  /// crash report.
+  ///
+  /// They are still counted (see `AnalyticsService.trackSignInCanceled`),
+  /// because an unregistered signing certificate reaches us as exactly these
+  /// codes — `canceled` is what `docs/SESSION_NOTES.md` §18 looked like on the
+  /// device.
+  static bool isGoogleUserCancellation(GoogleSignInExceptionCode code) =>
+      code == GoogleSignInExceptionCode.canceled ||
+      code == GoogleSignInExceptionCode.interrupted ||
+      code == GoogleSignInExceptionCode.uiUnavailable;
+
+  /// A stable, low-cardinality label for anything that stops a sign-in:
+  /// `google_sign_in.<code>`, `firebase_auth.<code>`, or
+  /// `unexpected.<Type>`.
+  ///
+  /// Deliberately built from codes and types only — never from messages, which
+  /// can carry an address or a token, and these labels are kept for as long as
+  /// Crashlytics and Analytics retain the data. Keep the shape stable: the
+  /// Crashlytics issue list and the Analytics breakdown are both read as one
+  /// row per label.
+  static String signInFailureReason(Object error) {
+    if (error is GoogleSignInException) {
+      return 'google_sign_in.${error.code.name}';
+    }
+    if (error is FirebaseAuthException) {
+      return 'firebase_auth.${error.code}';
+    }
+    return 'unexpected.${error.runtimeType}';
+  }
+
   /// Sign in with Google.
   Future<UserCredential?> signInWithGoogle() async {
     AuthCredential? credential;
@@ -83,16 +116,27 @@ class AuthService {
       final GoogleSignInAccount googleUser;
       try {
         googleUser = await _googleSignIn.authenticate();
-      } on GoogleSignInException catch (e) {
+      } on GoogleSignInException catch (e, stack) {
         // Only user-initiated cancellations are expected non-results.
         // Everything else must surface so the UI can show what went wrong.
-        if (e.code == GoogleSignInExceptionCode.canceled ||
-            e.code == GoogleSignInExceptionCode.interrupted ||
-            e.code == GoogleSignInExceptionCode.uiUnavailable) {
+        if (isGoogleUserCancellation(e.code)) {
           debugPrint('AuthService: Google Sign-In cancelled (${e.code.name})');
+          // Counter only: this is also what a Play signing-key rotation looks
+          // like on the device, so it must not be silent (§18).
+          AnalyticsService.instance
+              .trackSignInCanceled(method: 'google', code: e.code.name)
+              .ignore();
           return null;
         }
         debugPrint('AuthService: Google Sign-In failed: ${e.code.name}: $e');
+        AnalyticsService.instance
+            .trackSignInFailed(
+              method: 'google',
+              reason: signInFailureReason(e),
+              error: e,
+              stackTrace: stack,
+            )
+            .ignore();
         rethrow;
       }
 
@@ -100,7 +144,16 @@ class AuthService {
       final idToken = googleAuth.idToken;
       if (idToken == null) {
         debugPrint('AuthService: Google Sign-In returned no ID token');
-        throw StateError('Google Sign-In returned no ID token');
+        final error = StateError('Google Sign-In returned no ID token');
+        AnalyticsService.instance
+            .trackSignInFailed(
+              method: 'google',
+              reason: 'google_sign_in.no_id_token',
+              error: error,
+              stackTrace: StackTrace.current,
+            )
+            .ignore();
+        throw error;
       }
       credential = GoogleAuthProvider.credential(idToken: idToken);
 
@@ -117,7 +170,7 @@ class AuthService {
             .ignore();
       }
       return userCredential;
-    } on FirebaseAuthException catch (e) {
+    } on FirebaseAuthException catch (e, stack) {
       if (e.code == 'account-exists-with-different-credential') {
         // The email is already registered to an email/password account.
         // Surface a friendly exception carrying the Google credential so the
@@ -131,9 +184,27 @@ class AuthService {
         );
       }
       debugPrint('AuthService: Google Sign-In failed: $e');
+      AnalyticsService.instance
+          .trackSignInFailed(
+            method: 'google',
+            reason: signInFailureReason(e),
+            error: e,
+            stackTrace: stack,
+          )
+          .ignore();
       rethrow;
-    } catch (e) {
+    } catch (e, stack) {
+      // Also covers a `GoogleSignInException` thrown by initialize() itself
+      // (a missing serverClientId lands here), which is a real failure.
       debugPrint('AuthService: Google Sign-In failed: $e');
+      AnalyticsService.instance
+          .trackSignInFailed(
+            method: 'google',
+            reason: signInFailureReason(e),
+            error: e,
+            stackTrace: stack,
+          )
+          .ignore();
       rethrow;
     }
   }

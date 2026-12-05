@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'schedule_mode.dart';
+
 /// A single computed notification slot: when to fire and which question to show.
 class ScheduledSlot {
   final tz.TZDateTime scheduledAt;
@@ -59,9 +61,17 @@ class NotificationScheduler {
     // Allow frequency to exceed question count by repeating questions if necessary.
     final dailyFrequency = frequency;
 
+    // Walk the calendar, not the clock. `now.add(Duration(days: n))` adds real
+    // time, so across a DST change it lands on the wrong local date: +24 h from
+    // 23:30 on the day before spring-forward is 00:30 on the day after the
+    // transition (the transition day is skipped), and +24 h from 00:30 before
+    // fall-back is 23:30 the same date (the day repeats). Stepping a UTC date and
+    // rebuilding local midnight from its y/m/d keeps the wall clock — and the
+    // window — anchored to the calendar day.
+    final firstDay = DateTime.utc(now.year, now.month, now.day);
     for (int dayOffset = 0; dayOffset < daysToSchedule; dayOffset++) {
-      // Add duration to 'now' (which is already local) to get the target day
-      final targetDate = now.add(Duration(days: dayOffset));
+      final day = firstDay.add(Duration(days: dayOffset));
+      final targetDate = tz.TZDateTime(tz.local, day.year, day.month, day.day);
       final weekday = targetDate.weekday; // 1=Mon … 7=Sun
 
       if (!activeDays.contains(weekday)) continue;
@@ -80,12 +90,16 @@ class NotificationScheduler {
 
       weekUsedIds.addAll(dayUsedIds);
 
-      // Spread the notifications evenly across the minute-window.
-      // For overnight windows (e.g. 23→2), the span wraps: (24 - 23 + 2) = 3 hours.
-      final totalMinutes = isOvernight
-          ? (24 - effectiveStart + effectiveEnd) * 60
-          : (effectiveEnd - effectiveStart) * 60;
-      final spacing = totalMinutes / dayQuestionIds.length;
+      // Window boundaries as instants in the active zone. Both are built from
+      // wall-clock fields, so a DST jump inside the window moves the endpoints
+      // with the clock instead of skewing them.
+      final windowStart = tz.TZDateTime(
+        tz.local,
+        targetDate.year,
+        targetDate.month,
+        targetDate.day,
+        effectiveStart,
+      );
 
       // Window-end boundary: same day for normal, next day for overnight.
       // Use .add(Duration) instead of day+1 for correct DST/month-boundary handling.
@@ -103,6 +117,17 @@ class NotificationScheduler {
         );
       }
 
+      // Spread the notifications evenly across the window, measured in real
+      // minutes rather than wall-clock hours: on a spring-forward day a 1→4
+      // window is 120 minutes long, not 180, and hour arithmetic would put the
+      // last slot past the boundary (04:14 for a 1→4 window).
+      final totalMinutes = windowEnd.difference(windowStart).inMinutes;
+      // A window with no real length (start == end, or a DST jump that swallowed
+      // it) has nothing to spread slots across — emit none rather than one slot
+      // jittered back before the window opened (the old 08:59 for a 9→9 window).
+      if (totalMinutes <= 0) continue;
+      final spacing = totalMinutes / dayQuestionIds.length;
+
       for (int i = 0; i < dayQuestionIds.length; i++) {
         // Use a deterministic jitter based on the question ID. This prevents the
         // alarm time from "drifting" every time the app reschedules due to a sync.
@@ -114,22 +139,22 @@ class NotificationScheduler {
 
         final totalOffset = baseOffsetMinutes + jitter;
 
-        var slotTime = tz.TZDateTime(
-          tz.local,
-          targetDate.year,
-          targetDate.month,
-          targetDate.day,
-          effectiveStart,
-        ).add(Duration(minutes: totalOffset));
+        var slotTime = windowStart.add(Duration(minutes: totalOffset));
 
         // Ensure jitter doesn't push the slot past the window boundary
         if (!slotTime.isBefore(windowEnd)) {
           slotTime = slotTime.subtract(Duration(minutes: jitter + 1));
         }
 
+        // The correction above only moves a slot backwards, so re-check both
+        // edges: a slot must land inside [windowStart, windowEnd).
+        if (slotTime.isBefore(windowStart) || !slotTime.isBefore(windowEnd)) {
+          continue;
+        }
+
         // Skip slots that have already passed today.
         // Buffer of 2 minutes ensures the OS has time to register the alarm.
-        if (slotTime.isAfter(now.add(const Duration(minutes: 2)))) {
+        if (isSlotStillSchedulable(slotTime, now)) {
           slots.add(
             ScheduledSlot(
               scheduledAt: slotTime,

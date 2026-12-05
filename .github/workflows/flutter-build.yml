@@ -5,6 +5,14 @@ on:
     tags: [v*]
   pull_request:
     branches: [develop, main]
+    # `labeled` is what lets a PR ask for a preflight dry run (see the
+    # `preflight-dry-run` label below); the other three are the usual events.
+    types: [opened, synchronize, reopened, labeled]
+  # Manual run of the whole pipeline: Actions → Flutter Build & Test → Run
+  # workflow. Release artifacts are built and preflight runs in dry-run mode,
+  # so the gate can be exercised without cutting a tag. GitHub only offers this
+  # button for workflows present on the default branch (`main`).
+  workflow_dispatch:
 
 jobs:
   # ──────────────────────────────────────────────────────────────────
@@ -25,6 +33,9 @@ jobs:
 
       - name: Get dependencies
         run: flutter pub get
+
+      - name: Check en/id ARB parity
+        run: python3 tools/check_arb_parity.py
 
       - name: Generate l10n files
         run: flutter gen-l10n
@@ -73,6 +84,13 @@ jobs:
     name: Build APK & AAB
     runs-on: ubuntu-latest
     needs: [analyze, test]
+    env:
+      # Release artifacts are built on a v* tag and on a preflight dry run — a
+      # manual dispatch, or a PR carrying the `preflight-dry-run` label. A plain
+      # PR only compiles the debug APK. The release signing secrets stay tag-only,
+      # so a dry run's AAB is debug-signed; preflight inspects alignment and
+      # store copy, never the signature.
+      RELEASE_ARTIFACTS: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'preflight-dry-run')) }}
 
     steps:
       - name: Checkout code
@@ -157,11 +175,11 @@ jobs:
           echo "✅ release signing keys installed"
 
       - name: Build APK (release)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.RELEASE_ARTIFACTS == 'true'
         run: flutter build apk --release
 
       - name: Upload APK (release) as artifact
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.RELEASE_ARTIFACTS == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: random-recall-release.apk
@@ -176,11 +194,11 @@ jobs:
       # symbol-upload step would make stack traces unreadable.
       # ────────────────────────────────────────────────────────────
       - name: Build AAB (release, Play Store format)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.RELEASE_ARTIFACTS == 'true'
         run: flutter build appbundle --release
 
       - name: Upload AAB (release) as artifact
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.RELEASE_ARTIFACTS == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: random-recall-release.aab
@@ -228,12 +246,76 @@ jobs:
       #     status: completed
 
   # ──────────────────────────────────────────────────────────────────
+  # RELEASE PREFLIGHT - the gate that used to be a memory exercise
+  # ──────────────────────────────────────────────────────────────────
+  # `tools/preflight.py` checks the things that only fail late and expensively:
+  # an unused versionCode, a signing certificate missing from
+  # google-services.json, a native library without 16 KB alignment, store copy
+  # over Play's limits. Run here, a bad tag fails the workflow instead of the
+  # Play upload. The checkout drops the tag being built so the version check
+  # compares against the *previous* release (see CI_CD_SETUP.md).
+  preflight:
+    name: Release Preflight
+    runs-on: ubuntu-latest
+    needs: [build]
+    # Tag builds gate the release. A dry run (manual dispatch, or a PR labelled
+    # `preflight-dry-run`) runs the same checks against a real AAB but reports
+    # the two tag-only checks as INFO — see tools/preflight.py --dry-run.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'preflight-dry-run'))
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decode google-services.json
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON secret is not set — the certificate check cannot run."
+            exit 1
+          fi
+          echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
+
+      - name: Download AAB artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: random-recall-release.aab
+          path: ./build
+
+      - name: Run preflight
+        run: |
+          git fetch --tags --force
+          AAB=build/app-release.aab
+          case "$GITHUB_REF" in
+            refs/tags/*)
+              # preflight compares the versionCode against the newest tag; on a
+              # tag build that tag is the one being released, so hide it locally
+              # to get the previous release back. This only affects the runner's
+              # clone.
+              TAG_NAME=${GITHUB_REF#refs/tags/}
+              git tag -d "$TAG_NAME" || true
+              python3 tools/preflight.py --aab "$AAB"
+              ;;
+            *)
+              # Dry run: no tag for this commit exists yet, so the versionCode
+              # and re-tag checks are informational instead of fatal. The other
+              # checks (certificates, 16 KB alignment, store copy) still fail
+              # exactly as they would on a release.
+              echo "::notice::Dry run — tag-only checks are reported as INFO."
+              python3 tools/preflight.py --aab "$AAB" --dry-run
+              ;;
+          esac
+
+  # ──────────────────────────────────────────────────────────────────
   # CREATE RELEASE - On version tags (v*.*.*)
   # ──────────────────────────────────────────────────────────────────
   release:
     name: Create GitHub Release
     runs-on: ubuntu-latest
-    needs: [analyze, test, build]
+    needs: [analyze, test, build, preflight]
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
@@ -263,8 +345,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME=${GITHUB_REF#refs/tags/}
+          # `gh file#label` sets a *display label*, not the asset filename: the
+          # download stayed `app-release.apk` while only the web UI showed the
+          # label (and CI_CD_SETUP.md promised a `RandomRecall-vX.Y.Z.apk`). The
+          # file has to be renamed on disk for the name to stick.
+          mv app-release.apk "RandomRecall-$TAG_NAME.apk"
+          mv app-release.aab "RandomRecall-$TAG_NAME.aab"
           gh release create "$TAG_NAME" \
             --title "Random Recall $TAG_NAME" \
+            --verify-tag \
             --generate-notes \
-            "app-release.apk#RandomRecall-$TAG_NAME.apk" \
-            "app-release.aab#RandomRecall-$TAG_NAME.aab"
+            "RandomRecall-$TAG_NAME.apk" \
+            "RandomRecall-$TAG_NAME.aab"
