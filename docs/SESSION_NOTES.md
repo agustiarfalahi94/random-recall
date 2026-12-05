@@ -105,7 +105,7 @@ and verify everything on the code side and walk the user through the console ste
 
 ### A. Agent-side (code/CI — do these when asked to "prepare release")
 
-1. **Run the full validation**: `flutter analyze` (0 issues), `dart format --set-exit-if-changed lib/ test/`, `flutter test` (154/154).
+1. **Run the full validation**: `flutter analyze` (0 issues), `dart format --set-exit-if-changed lib/ test/`, `flutter test` (165/165).
 2. **Bump version** in `pubspec.yaml` (e.g. `0.13.19+50`) + add a `CHANGELOG.md` entry for it.
 3. **Build the release AAB locally** and verify it compiles + is obfuscated:
    ```bash
@@ -1361,10 +1361,12 @@ screen has to show live state plus two more vendors.
 
 **Tests.** `test/core/notifications/reminder_health_test.dart` pins the manufacturer/brand mapping
 (including empty and mixed-case builds) and the issue list order. The probes themselves need a
-device, so they are untested here. Suite 154/154 after this branch.
+device, so they are untested here. Suite 165/165 after this branch (156 on `develop`).
 
-**Rebased onto `develop` on 2026-12-05.** The branch had been written against 2026-12-01 and sat 29
-commits behind, conflicting in three files. The section above was renumbered from §19 to §32 (that
-number had since been taken by the pre-tag gate), its three CHANGELOG bullets were folded into the
-existing `### Added` list instead of opening a second one, and the settings tile was re-inserted
-above the Manage categories row because `develop` had changed the same block.
+**Rebased onto `develop` twice on 2026-12-05.** The branch had been written against 2026-12-01 and
+sat 29 commits behind, conflicting in three files; the second rebase, after the SRS-lite merge
+(§33), conflicted only here in `SESSION_NOTES.md` and was resolved by keeping both sections (§33
+above this one, newest first). The section above was renumbered from §19 to §32 on the first
+rebase (that number had since been taken by the pre-tag gate), its three CHANGELOG bullets were
+folded into the existing `### Added` list instead of opening a second one, and the settings tile was
+re-inserted above the Manage categories row because `develop` had changed the same block.
