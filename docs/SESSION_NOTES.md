@@ -1262,6 +1262,50 @@ re-authentication.
 That is a Firebase Authentication console check, not something the repo can answer, and such an
 account cannot sign in at all after this change.
 
+## 36. 1.2.1: the cap folded in, and a pre-ship code review of the whole release (2026-12-05)
+
+1.2.0 was packaged and waiting as PR #71 (packaging note §34, on `release/v1.2.0`) when the interval
+cap (§35) passed its own tests. Shipping them as two uploads meant two Play releases for content built
+from the same `develop`, so 1.2.0 was dropped and the whole thing ships as **1.2.1+59**:
+`release/1.2.1` cut from `develop`, `feat/interval-cap` merged in, one CHANGELOG section containing
+both. The versionCode is 59 because `1.2.0+59` was never uploaded — it existed as a local and CI build
+only — so 59 is still above the 58 on Play. `release/v1.2.0` is abandoned; the one thing it carried
+that `develop` lacked was the preflight artifact fix, copied over by hand.
+
+**Code review of everything that ships.** One behavioural defect, one silent failure, two stale
+comments:
+
+- *Due dates were frozen at build time.* `computeSlots` built the whole week from one `now`, so the due
+group described the moment of scheduling. A card answered today on a one-day step is due tomorrow,
+yet on tomorrow's slots it was still "not due": it fell into the top-up pool carrying the lowest
+recency weight there is (0.5, answered just now) and lost to cards it had already overtaken. The cap
+(§35) made this worse, not better, because short intervals mean most cards come due *inside* the
+window. Each day's draw now anchors on the day it is filling (`max(now, day)`), so the due group grows
+through the week. A card can be counted due up to one window early, never late. New test: "a card that
+comes due during the week leads its own day".
+- *The reliability screen's Fix buttons could fail silently.* Both system-settings buttons swallowed
+the exception, so on a ROM that renamed the intent the row stayed red with no explanation — on the one
+screen a user opens because something is already broken. They now show the same
+`reminderHealthOpenSettingsFailed` snackbar the autostart fallback uses.
+- `draw_weighting.dart` still claimed it was "not a due-date schedule" and that the app stores no
+interval; `getQuestionPractice`'s doc block still described the two-query design it replaced. Both
+comments corrected.
+
+**Looked at, deliberately not changed.** (a) `answered_at` is a TEXT ISO-8601 string and the streak
+query orders by it as text: correct while every row is written by `ScoreRecord.toMap` in one zone, and
+a restore replays exactly those strings, so a mixed-format row cannot appear today. (b) `weekUsedIds`
+means "used this week", which the due-first pool narrows further; that is the 1.1.1 draw policy, and
+re-working it is a design change, not a bug fix.
+
+**Checks.** `flutter analyze` clean, `dart format` 0 changed, `flutter test` **173/173** (172 before the
+review, plus the mid-week due test), ARB parity 484×2, `check_claims.py` OK, `flutter build appbundle
+--release`, `tools/preflight.py` all five checks (versionCode 59 > 58, certificates, 16 KB alignment on
+the AAB, Play limits).
+
+**Not verified on a device.** All of the above is unit-tested arithmetic plus one build: no reminder was
+allowed to fire on the XTab, and the reliability screen's fallback branch is still unexercised. That is
+exactly what the Internal testing track step in `AGENTS.md` is for.
+
 ## 35. The interval cap: no card outlives one pass through the deck (2026-12-05)
 
 The simulation that measured §33 found the ladder working only in a band. With 1–5 cards almost
@@ -1298,9 +1342,9 @@ cards at two at four days. Two of them also had to move from "three days ago" to
 because the scheduler's `now` in that group is 07:00 while the file's shared `now` is 09:00 — a
 three-day-old card was not yet due at 07:00. `flutter test test/core/notifications/` → 63/63.
 
-**Not covered.** §34 (the 1.2.0 packaging note) lives on `release/v1.2.0`, not on `develop`; it merges
-back with the release PR and reads between this section and §33. If it lands after this one, renumber
-rather than leaving 35 above 34.
+**Not covered.** The 1.2.0 packaging note written for `release/v1.2.0` never lands: that release was
+folded into 1.2.1 instead (§36), so this section sits below the note that superseded it and §34 stays
+unused.
 
 ## 33. SRS-lite: a due date per card, derived not stored (2026-12-05)
 

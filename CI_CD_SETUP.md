@@ -414,6 +414,22 @@ Two hard rules that shape all of it:
 2. **Every upload needs a higher `versionCode`.** Uploading `0.14.2+55` twice is rejected even
    when the bytes are identical. Bump `version` in `pubspec.yaml` for every upload.
 
+### Test track first — the rule (2026-12-05)
+
+The upload order is fixed, for every release:
+
+1. Merge the release PR into `main` and tag that commit (the build must be made *from* `main`, so
+   there is no moment where the store file and the branch disagree).
+2. Build the AAB from the tag, or take the one CI attached to the GitHub Release.
+3. Upload it to the **Internal testing** track, not production.
+4. Install that exact build from Play on a device and check it once: it installs, it opens, sign-in
+   works, and one reminder fires.
+5. Promote the same release to production.
+
+Nothing reaches production having been tried for the first time in production. Internal testing also
+keeps a bad build cheap to withdraw — it has its own tester list and never shows in the public
+listing.
+
 ### Preflight before tagging (2026-12-01)
 
 CI proves the code compiles and the tests pass; it does not prove the *artifact* is uploadable. One
