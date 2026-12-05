@@ -9,7 +9,36 @@ names, no test counts, no build jargon.
 
 ---
 
-## 1.1.1 (58) — DRAFT, not uploaded
+## 1.2.0 (59) — DRAFT, not uploaded
+
+> Written 2026-12-05. `pubspec.yaml` reads `1.2.0+59` on `release/v1.2.0`; paste this only after
+> that PR has merged into `main` and the AAB is built from that commit.
+
+**en-US**
+
+```
+Questions now come back when they are due. Each card you get right waits a little longer before it
+returns — a day, then three, then a week — while a card you get wrong comes back sooner. The hours
+and the daily count you picked are unchanged.
+
+If reminders arrive late or not at all, Settings → Reminder reliability now shows which phone
+setting is stopping them and opens the screen where you fix it.
+```
+
+**id-ID**
+
+```
+Pertanyaan kini kembali saat sudah waktunya. Kartu yang kamu jawab benar menunggu lebih lama
+sebelum muncul lagi — sehari, lalu tiga hari, lalu seminggu — sedangkan kartu yang salah kembali
+lebih cepat. Jam dan jumlah harian yang kamu pilih tidak berubah.
+
+Kalau pengingat terlambat atau tidak muncul, Pengaturan → Keandalan pengingat kini menunjukkan
+pengaturan ponsel yang menghalanginya dan membuka layar untuk memperbaikinya.
+```
+
+---
+
+## 1.1.1 (58)
 
 > Written 2026-12-03. `pubspec.yaml` already reads `1.1.1+58`; do not paste this into the Play
 > Console until the `release/1.1.1` PR has merged into `main` and the AAB is built from that commit.

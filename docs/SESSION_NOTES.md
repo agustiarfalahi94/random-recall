@@ -1262,6 +1262,44 @@ re-authentication.
 That is a Firebase Authentication console check, not something the repo can answer, and such an
 account cannot sign in at all after this change.
 
+## 34. 1.2.0 packaged: SRS-lite + reminder reliability in one upload (2026-12-05)
+
+The two features that were sitting in separate PRs are now one release. PR #70 (SRS-lite, §33) merged
+into `develop` first, then PR #55 (reminder reliability, §32) was rebased onto it — the only conflict
+was this file, where both sessions had claimed a section number — and merged second, so `develop`
+carries both plus the phone-sign-in removal (§31) and the three tools (§19, §30).
+
+**What `release/v1.2.0` changes on top of `develop`.** Nothing but the version: `1.1.1+58` →
+`1.2.0+59` through `tools/bump_version.py --version 1.2.0 --apply`, which rewrote `pubspec.yaml`,
+inserted `## [1.2.0] — 2026-12-05` under `[Unreleased]`, and moved the `vX.Y.Z+N` token in `AGENTS.md`
+and `CLAUDE.md`. A minor bump, not a patch: the draw rule itself changed (§33), and a user who has
+been answering for a month will see different cards come back.
+
+**A stray `HEAD` line came out of `CHANGELOG.md`.** The conflict resolution that produced the
+1.2.0 `### Added` block left a bare `HEAD` line between the heading and the first bullet — a
+fragment of a diff marker, invisible in rendered Markdown and therefore invisible to everyone. The
+bump tool inserted the new `## [1.2.0]` heading above it, which put it *inside* the release section,
+which is where it was finally read. Removed before the bump; worth grepping for `^HEAD$` after any
+future conflict resolution in that file.
+
+**Release notes.** `store/RELEASE_NOTES.md` gained the 1.2.0 block (en + id, both under Play's 500),
+leading with the due-date change and closing with the reliability screen — the two things a user can
+actually notice. The 1.1.1 block keeps its `DRAFT, not uploaded` header: that sentence records the
+state the block was written in, not the state of the store today.
+
+**Preflight.** `tools/preflight.py` ran against the release AAB built from this branch — the full
+gate, not `--dry-run`, because the branch is what will be tagged. It also passed the new
+`## 1.2.0 (59)` block: preflight reads the "What's new" text for the version in `pubspec.yaml`, so a
+version bump without a matching release-notes block fails the gate rather than shipping stale copy.
+
+**The gate was reading the wrong file, and this run is how it surfaced.** `check_alignment` took
+`candidates[-1]` when both a bundle and an APK existed, so on this machine it opened
+`build/app/outputs/flutter-apk/app-release.apk` — a *December 2* build — and reported "10 64-bit
+libraries in app-release.apk" while the AAB built minutes earlier was never read. CI never hit this
+because a tag build only has the AAB on disk, which is exactly why it went unnoticed through the
+whole 1.1.1 cycle. Fixed to `candidates[0]`: `DEFAULT_BUNDLES` is ordered by preference, the AAB is
+the Play upload artifact, and the rerun now reads 12 libraries out of `app-release.aab`.
+
 ## 33. SRS-lite: a due date per card, derived not stored (2026-12-05)
 
 The 1.1.x reminder draw (§26) decided *who wins* inside a pool, but nothing made a card return
