@@ -29,3 +29,4 @@ adb logcat -s flutter -v time     # app logs on the test device
 5. HyperOS refuses `adb install` → push APK to `/sdcard/Download/` and install manually.
 6. After big dependency bumps: `flutter clean` if the build complains about stale plugin registrants.
 7. A local build is not evidence. After a tag publishes, verify the **downloaded** release artifact (version, certificate, SHA-256) — see "Release evidence" in `AGENTS.md`.
+8. Write in ASD-STE100 Simplified Technical English: short sentences, active voice, one idea per sentence. See "Language" in `AGENTS.md`. This rule applies to replies and to every document in the repo.

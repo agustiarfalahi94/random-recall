@@ -94,6 +94,22 @@ jargon, no file names, no test counts.
 - Localize new user-facing strings (en + id ARB, then `flutter gen-l10n`).
 - Keep CHANGELOG.md + CI_CD_SETUP.md + docs/SESSION_NOTES.md + README.md + store/ in sync with real changes — see "Documentation is part of the change" above.
 
+## Language: ASD-STE100 (Simplified Technical English)
+
+Every reply and every document written into this repo uses ASD-STE100 Simplified Technical English.
+
+- One sentence holds one idea, or one instruction. Maximum 20 words.
+- Use the active voice. Use the simple present or the simple past tense.
+- Use short, common words. Write "start", not "spin up". Write "use", not "utilize".
+- Do not use idioms, slang, metaphors, or jokes that need context.
+- Do not use a noun as a verb. Do not put more than three nouns in a row.
+- Use one term for one thing in the whole answer. Do not use two words for the same item.
+- Keep code, file names, commands, version numbers, and quoted output as they are.
+- Write a procedure as a numbered list. One step is one action.
+- If a sentence is not clear, write two short sentences. Do not write one long sentence.
+
+This rule changes how a sentence is written. It does not change what the report contains.
+
 ## How to report to the user (required)
 
 The user is a solo mobile developer, not a release engineer. Long unfiltered status dumps,
