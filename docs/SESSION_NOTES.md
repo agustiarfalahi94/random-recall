@@ -1514,3 +1514,26 @@ stays at zero. Check the placement's format in AdMob if that happens.
 **Not covered.** No device test of the interstitial. Debug builds resolve to Google's public sample
 interstitial, and the production unit exists only in a release build, so the first real check is
 after 1.2.2 is on the Internal testing track.
+
+## 39. 1.2.2: the interstitial unit rides with the skipped 1.2.1 (2026-12-05)
+
+**Why a 1.2.2 at all.** 1.2.1 was merged to `main` and tagged, but it was never uploaded to Play.
+The user chose to skip it and ship the interstitial together with it rather than upload twice, so
+the build that reaches users for the first time in months is 1.2.2 (60), and its "What's new" has to
+describe 1.2.1's user-visible work as well.
+
+**What is in it.** Everything 1.2.1 carried (SRS-lite due dates, the interval cap, per-day due
+checks, the reminder reliability screen, phone sign-in removed) plus one line in
+`lib/core/ads/ad_config.dart`: the interstitial unit is the production
+`ca-app-pub-5748487724665031/3438646461` instead of the placeholder.
+
+**Branching gotcha worth remembering.** `release/1.2.2` was cut from `develop` at first, which was
+wrong twice over: `develop` is deliberately behind `main` (the 1.2.1 back-merge is still an open PR),
+so the branch was missing the 1.2.1 changelog, release-notes block and session sections, and
+`pubspec.yaml` there still read `1.1.1+58`, so the version tool computed build 59 — the same number
+as the `v1.2.1` tag, which `tools/preflight.py` rejects because a versionCode must rise above the
+last tag. The branch was reset onto `main` and the one app file was taken from the feature branch
+instead. Rule of thumb: **when `develop` is behind `main`, cut the release branch from `main`.**
+
+**Also learned:** `tools/bump_version.py --version` takes a bare `x.y.z` and always computes `+N`
+itself; passing `1.2.2+60` is rejected with `--version must look like 1.2.3`.

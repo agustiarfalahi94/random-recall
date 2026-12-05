@@ -7,9 +7,13 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 
 ## [Unreleased]
 
-### Added
-- **The full-screen ad after an answer is live: a real AdMob unit replaces the placeholder.** `interstitialAdUnitId` was `ca-app-pub-REPLACE/REPLACE`, and `AdService` deliberately skipped the whole path while it stayed that way — it never requested an interstitial, so the `ad_funnel` telemetry recorded `blocked` with reason `no_ad_unit` forever and only banners could earn. With the real unit in place the existing path runs unchanged: one preload at startup and one after each dismissal, a show attempt after an organic answer on the question screens, and the caps already inside `AdService` (the daily count and the minimum gap between ads) still decide whether it actually appears. Answers that came from a reminder notification still skip it on purpose.
+## [1.2.2] — 2026-12-05
 
+> 1.2.1 was tagged and attached to a GitHub Release but never uploaded to Play, so this build is the
+> one that actually carries its changes to users as well.
+
+### Added
+- **A full-screen ad after an answer, now that a real AdMob unit exists.** `interstitialAdUnitId` was the placeholder `ca-app-pub-REPLACE/REPLACE`, and `AdService` deliberately skipped the whole path while it stayed that way: it never requested a full-screen ad, so the `ad_funnel` telemetry recorded `blocked / no_ad_unit` on every attempt and only banners could earn. With the production unit in place the existing path runs unchanged — one preload at startup and one after each dismissal, a show attempt after an organic answer on the question screens — and the caps already inside `AdService` (the daily count and the minimum gap between two ads) still decide whether it appears at all. Answers opened from a reminder notification keep skipping it on purpose.
 ## [1.2.1] — 2026-12-05
 
 ### Added
