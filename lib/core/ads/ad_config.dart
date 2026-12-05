@@ -19,10 +19,11 @@ abstract final class AdMobConfig {
   // an explicit error.
   static const String appId = 'ca-app-pub-5748487724665031~8799782807';
   static const String bannerAdUnitId = 'ca-app-pub-5748487724665031/2809264532';
-  // No production interstitial unit exists yet. While this stays a
-  // placeholder, interstitials are skipped entirely (no failed requests);
-  // paste the real unit ID here to enable them in release builds.
-  static const String interstitialAdUnitId = 'ca-app-pub-REPLACE/REPLACE';
+  // The production interstitial unit. While this is still a placeholder the
+  // interstitial flow is skipped entirely (no requests that can only fail); with
+  // a real unit it loads and shows under the caps enforced in AdService.
+  static const String interstitialAdUnitId =
+      'ca-app-pub-5748487724665031/3438646461';
 
   // ── Google's public sample ad units (never edit these) ─────────────────────
   static const String testBannerAdUnitId =
