@@ -1,13 +1,8 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:random_recall/core/services/profile_service.dart';
 import 'package:random_recall/l10n/app_localizations.dart';
 import 'package:random_recall/services/display_name_service.dart';
-
-import '../../core/auth/auth_service.dart';
-import '../auth/optional_email_prompt_screen.dart';
-import '../auth/phone_auth_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -24,10 +19,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late TextEditingController _emailController;
 
   bool _isEmailUser = false;
-  bool _isPhoneUser = false;
   bool _isLoading = true; // true until _loadProfileData() completes
-  String? _linkedPhoneNumber;
-  int _phoneOnlyPrompted = 0;
 
   @override
   void initState() {
@@ -52,9 +44,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _isEmailUser = user.providerData.any(
             (p) => p.providerId == 'password',
           );
-          _isPhoneUser = user.providerData.any((p) => p.providerId == 'phone');
-          _linkedPhoneNumber = user.phoneNumber;
-          _phoneOnlyPrompted = (profile?['phone_only_prompted'] as int?) ?? 0;
           _isLoading = false;
         });
       }
@@ -119,114 +108,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Future<void> _openPhoneAuth(PhoneAuthMode mode) async {
-    final l10n = AppLocalizations.of(context)!;
-    final result = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => PhoneAuthScreen(mode: mode)),
-    );
-    if (result == true && mounted) {
-      await _auth.currentUser?.reload();
-      await _loadProfileData();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.profileUpdateSuccess),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  Future<void> _dismissRecoveryEmailNudge() async {
-    final user = _auth.currentUser;
-    if (user == null) return;
-    await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-      'phone_only_prompted': FieldValue.increment(1),
-    }, SetOptions(merge: true));
-    if (mounted) setState(() => _phoneOnlyPrompted++);
-  }
-
-  Widget _buildPhoneField(AppLocalizations l10n) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    if (_linkedPhoneNumber != null) {
-      return InputDecorator(
-        decoration: InputDecoration(
-          labelText: l10n.profilePhoneLinkedLabel,
-          border: const OutlineInputBorder(),
-          suffixIcon: TextButton(
-            onPressed: () => _openPhoneAuth(PhoneAuthMode.change),
-            child: Text(l10n.profileChangePhone),
-          ),
-        ),
-        child: Text(_linkedPhoneNumber!),
-      );
-    }
-
-    final hasEmailOrGoogle =
-        _isEmailUser ||
-        (_auth.currentUser?.providerData.any(
-              (p) => p.providerId == 'google.com',
-            ) ??
-            false);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        OutlinedButton.icon(
-          onPressed: () => _openPhoneAuth(PhoneAuthMode.link),
-          icon: const Icon(Icons.phone_outlined),
-          label: Text(l10n.profileLinkPhone),
-        ),
-        if (_isPhoneUser && !hasEmailOrGoogle && _phoneOnlyPrompted < 2) ...[
-          const SizedBox(height: 8),
-          Card(
-            color: colorScheme.secondaryContainer,
-            child: ListTile(
-              leading: Icon(
-                Icons.email_outlined,
-                color: colorScheme.onSecondaryContainer,
-              ),
-              title: Text(
-                l10n.profileAddRecoveryEmail,
-                style: TextStyle(
-                  color: colorScheme.onSecondaryContainer,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: Text(
-                l10n.profileAddRecoveryEmailSubtitle,
-                style: TextStyle(
-                  color: colorScheme.onSecondaryContainer,
-                  fontSize: 12,
-                ),
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const OptionalEmailPromptScreen(),
-                      ),
-                    ),
-                    child: Text(l10n.optionalEmailAddButton),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: _dismissRecoveryEmailNudge,
-                    tooltip: l10n.optionalEmailSkip,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
   Future<void> _changePassword() async {
     final l10n = AppLocalizations.of(context)!;
     final currentPasswordController = TextEditingController();
@@ -271,7 +152,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               if (newPasswordController.text !=
                   confirmPasswordController.text) {
                 messenger.showSnackBar(
-                  SnackBar(content: Text(l10n.optionalEmailPasswordMismatch)),
+                  SnackBar(content: Text(l10n.passwordsDoNotMatch)),
                 );
                 return;
               }
@@ -329,8 +210,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // Prefer email re-auth when both email and phone are linked.
     if (_isEmailUser) {
       await _reauthenticateEmail();
-    } else if (_isPhoneUser) {
-      await _reauthenticatePhone();
     } else {
       await _reauthenticateGoogle();
     }
@@ -411,123 +290,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Future<void> _reauthenticatePhone() async {
-    final l10n = AppLocalizations.of(context)!;
-    final phoneNumber = _linkedPhoneNumber;
-    if (phoneNumber == null) return;
-
-    final proceed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.phoneDeleteReauthTitle),
-        content: Text(l10n.phoneDeleteReauthSubtitle(phoneNumber)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.deleteAccountCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.deleteAccountConfirm),
-          ),
-        ],
-      ),
-    );
-
-    if (proceed != true || !mounted) return;
-
-    String? verificationId;
-    setState(() => _isLoading = true);
-
-    await AuthService.instance.verifyPhoneNumber(
-      phoneNumber: phoneNumber,
-      onCodeSent: (id, _) {
-        verificationId = id;
-      },
-      onAutoVerified: (credential) async {
-        try {
-          await _profileService.deleteAccountPhoneAuth(
-            verificationId: credential.verificationId!,
-            smsCode: credential.smsCode!,
-          );
-          if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(l10n.accountDeletedSuccess)));
-            Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
-          }
-        } catch (e) {
-          if (mounted) {
-            setState(() => _isLoading = false);
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(l10n.accountDeleteFailed)));
-          }
-        }
-      },
-      onFailed: (e) {
-        if (mounted) {
-          setState(() => _isLoading = false);
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(l10n.accountDeleteFailed)));
-        }
-      },
-    );
-
-    // If auto-retrieval didn't fire, prompt for the code manually.
-    if (verificationId != null && mounted) {
-      final codeController = TextEditingController();
-      final smsCode = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(l10n.phoneAuthEnterCode),
-          content: TextField(
-            controller: codeController,
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-            decoration: const InputDecoration(counterText: ''),
-            autofocus: true,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, codeController.text.trim()),
-              child: Text(l10n.deleteAccountConfirm),
-            ),
-          ],
-        ),
-      );
-      codeController.dispose();
-
-      if (smsCode != null && smsCode.length == 6 && mounted) {
-        try {
-          await _profileService.deleteAccountPhoneAuth(
-            verificationId: verificationId!,
-            smsCode: smsCode,
-          );
-          if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(l10n.accountDeletedSuccess)));
-            Navigator.of(context).pushNamedAndRemoveUntil('/', (_) => false);
-          }
-        } catch (e) {
-          if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(l10n.accountDeleteFailed)));
-          }
-        }
-      }
-    }
-
-    if (mounted) setState(() => _isLoading = false);
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -549,10 +311,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       border: const OutlineInputBorder(),
                     ),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Phone field — auth-driven
-                  _buildPhoneField(l10n),
                   const SizedBox(height: 16),
 
                   // Email (read-only)

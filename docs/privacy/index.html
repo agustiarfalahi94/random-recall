@@ -31,7 +31,7 @@
         <h2>The short version</h2>
         <ul>
           <li>Your questions and answers stay on your phone unless you choose to sign in, which is optional and only used for backup and sync.</li>
-          <li>An account stores your questions, practice history and basic profile (name, email or phone) in Google Firebase, readable only by you.</li>
+          <li>An account stores your questions, practice history and basic profile (name and email) in Google Firebase, readable only by you.</li>
           <li>The app is free and supported by ads. Google AdMob may use your advertising ID; in regions where consent is required, you are asked first.</li>
           <li>Crash reports and usage counts help fix bugs. Your question and answer text is never sent with them.</li>
           <li>Nothing is sold. No contacts, no precise location, no microphone or camera use behind your back.</li>
@@ -63,16 +63,16 @@
       </p>
 
       <h2>3. What an account stores</h2>
-      <p>If you choose to sign in — with email and password, with Google, or with a phone number — we store in Google Cloud Firestore, under your own user ID:</p>
+      <p>If you choose to sign in — with email and password, or with Google — we store in Google Cloud Firestore, under your own user ID:</p>
       <ul>
-        <li>Your display name, and the email address or phone number you signed in with.</li>
+        <li>Your display name, and the email address you signed in with.</li>
         <li>The questions, answers and categories you create.</li>
         <li>Practice records, answer statistics, streaks and challenge progress.</li>
         <li>Account timestamps such as when the profile was created or last updated.</li>
       </ul>
       <p>
-        Signing in with Google shares your name, email address and account identifier with the app;
-        signing in with a phone number shares that number. Your password, when you use one, is handled
+        Signing in with Google shares your name, email address and account identifier with the app.
+        Your password, when you use one, is handled
         by Firebase Authentication and is never visible to us. Your data is readable only by your own
         account: the database rules are written so that no other user, and no anonymous request, can
         read or write it.
@@ -228,7 +228,7 @@
         <h2>Versi singkat</h2>
         <ul>
           <li>Pertanyaan dan jawabanmu tetap di HP-mu, kecuali kamu memilih masuk akun — opsional, hanya untuk backup dan sinkronisasi.</li>
-          <li>Akun menyimpan pertanyaan, riwayat latihan, dan profil dasar (nama, email atau nomor HP) di Google Firebase, dan hanya bisa dibaca olehmu.</li>
+          <li>Akun menyimpan pertanyaan, riwayat latihan, dan profil dasar (nama dan email) di Google Firebase, dan hanya bisa dibaca olehmu.</li>
           <li>Aplikasi gratis dan didukung iklan. Google AdMob dapat memakai ID iklanmu; di wilayah yang mewajibkan izin, kamu ditanya lebih dulu.</li>
           <li>Laporan crash dan hitungan pemakaian membantu memperbaiki bug. Teks pertanyaan dan jawabanmu tidak pernah ikut terkirim.</li>
           <li>Tidak ada data yang dijual. Tidak ada akses kontak, lokasi presisi, mikrofon, atau kamera di belakang layar.</li>
@@ -253,16 +253,16 @@
       </p>
 
       <h2>3. Apa yang disimpan saat punya akun</h2>
-      <p>Kalau kamu memilih masuk — dengan email dan kata sandi, dengan Google, atau dengan nomor HP — kami menyimpan di Google Cloud Firestore, di bawah ID penggunamu sendiri:</p>
+      <p>Kalau kamu memilih masuk — dengan email dan kata sandi, atau dengan Google — kami menyimpan di Google Cloud Firestore, di bawah ID penggunamu sendiri:</p>
       <ul>
-        <li>Nama tampilan, dan alamat email atau nomor HP yang kamu pakai untuk masuk.</li>
+        <li>Nama tampilan, dan alamat email yang kamu pakai untuk masuk.</li>
         <li>Pertanyaan, jawaban, dan kategori yang kamu buat.</li>
         <li>Catatan latihan, statistik jawaban, streak, dan progres tantangan.</li>
         <li>Waktu pencatatan akun, misalnya kapan profil dibuat atau terakhir diperbarui.</li>
       </ul>
       <p>
-        Masuk dengan Google membagikan nama, alamat email, dan identifier akun ke aplikasi; masuk
-        dengan nomor HP membagikan nomor itu. Kata sandi, kalau kamu memakainya, ditangani Firebase
+        Masuk dengan Google membagikan nama, alamat email, dan identifier akun ke aplikasi.
+        Kata sandi, kalau kamu memakainya, ditangani Firebase
         Authentication dan tidak pernah terlihat oleh kami. Datamu hanya bisa dibaca oleh akunmu
         sendiri: aturan basis data ditulis supaya pengguna lain maupun permintaan anonim tidak bisa
         membacanya.

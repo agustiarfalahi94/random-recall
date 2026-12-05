@@ -155,15 +155,13 @@ hand in the Pages branch.
 
 ## Data safety (paste into the Console — verified against the code 2026-12-04)
 
-Every row below is something the app actually sends, with the file that sends it. The previous draft
-listed email, activity, crash logs and the advertising ID and omitted the **phone number**, which
-phone sign-in has always collected — a declaration that describes a different app than the one Play
-reviews.
+Every row below is something the app actually sends, with the file that sends it. Phone sign-in was
+removed from the app (`CHANGELOG.md` → Unreleased), so the **phone number** row this table used to
+carry no longer applies: the app does not accept a number, link one, or ask for an SMS code.
 
 | Data type | Collected | Shared | Purpose | Where it comes from |
 |---|---|---|---|---|
 | Email address | Yes — only when the user signs in with email or Google | No | Account management, cloud backup | `lib/core/auth/auth_service.dart` |
-| Phone number | Yes — only when the user signs in with a phone number; verified by SMS | No | Account management | `lib/core/auth/auth_service.dart` (phone path) |
 | Name (display name) | Yes — optional, chosen by the user | No | Account / personalisation | `lib/services/display_name_service.dart` |
 | App activity: questions, answers, practice history, streaks | Yes — stored on the device at all times; uploaded only when signed in | No | Cloud backup and sync; product improvement | `database_helper.dart` (local), `sync_service.dart` (upload) |
 | App activity: usage events (app open, question answered, reminder scheduled/shown/tapped, sign-in attempts, ad funnel stages) | Yes | No | Analytics — deciding what to fix next | `lib/core/services/analytics_service.dart` |
