@@ -110,9 +110,9 @@ Firebase services in release builds. Network failures are treated as
 recoverable so local study and notification flows continue.
 
 The public privacy policy and the account-deletion page live in
-`docs/privacy/` and are served by GitHub Pages at
-`https://agustiarfalahi94.github.io/random-recall/privacy/`. They are the URLs
-AdMob and the Play Console point at, so they change only through a PR to
+`docs/privacy/`. `site/privacy/` holds the deployed copy. Firebase Hosting
+serves them at `https://random-recall-app.web.app/privacy/`, and they are the
+URLs AdMob and the Play Console point at, so they change only through a PR to
 `main`.
 
 ### CI/CD
@@ -152,6 +152,8 @@ GitHub" option, and only the Play Developer API can push a bundle. See
   screenshots (`PLAY_STORE_LISTING.md`, `RELEASE_NOTES.md`, `assets/`, `raw/`).
 - `docs/privacy/` — the public privacy policy and account-deletion pages
   (GitHub Pages source, English + Bahasa Indonesia).
+- `site/` — the landing page published by Firebase Hosting (`firebase.json` at the
+  repo root). Static HTML, no build step; see `site/README.md`.
 - `tools/` — Pillow scripts that regenerate the store graphics and framed
   screenshots from the source icon and the raw device captures.
 
