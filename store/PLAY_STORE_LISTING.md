@@ -144,14 +144,17 @@ long side no more than twice the short side. A raw 1220×2712 capture (20:9) bre
 | Category | Education |
 | Tags | Study, Flashcards, Learning |
 | Contact email | `agustiarfalahi@gmail.com` |
-| Website | https://agustiarfalahi94.github.io/random-recall/privacy/ |
-| Privacy policy URL | https://agustiarfalahi94.github.io/random-recall/privacy/ |
-| Account deletion URL | https://agustiarfalahi94.github.io/random-recall/privacy/delete-account.html |
+| Website | https://random-recall-app.web.app/ |
+| Privacy policy URL | https://random-recall-app.web.app/privacy/ |
+| Account deletion URL | https://random-recall-app.web.app/privacy/delete-account.html |
 | Ads | Yes, contains ads |
 
-Both URLs are served by GitHub Pages from `docs/privacy/` on `main` (see
-`docs/SESSION_NOTES.md` §14 for how Pages is configured). Edit the pages there, never by
-hand in the Pages branch.
+Both URLs are served by Firebase Hosting from `site/privacy/` (project `random-recall-app`, see
+`docs/SESSION_NOTES.md` §40). Edit the pages in `docs/privacy/` and copy them to `site/privacy/`,
+never by hand on the live site.
+
+Play requires two deletion paths for an app with accounts: one inside the app and one on this web
+page. The app has the in-app path in the profile screen, so keep both.
 
 ## Data safety (paste into the Console — verified against the code 2026-12-04)
 

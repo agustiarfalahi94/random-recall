@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Random Recall — turn your notes into flashcards you actually remember</title>
+    <meta
+      name="description"
+      content="Random Recall turns your own notes into flashcards and sends spaced repetition reminders. Active recall, daily quiz, offline, free. For Android."
+    />
+    <link rel="canonical" href="https://random-recall-app.web.app/" />
+    <meta name="theme-color" content="#140f1e" />
+
+    <!-- Open Graph / social. Absolute URLs, because the crawler does not know the origin. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Random Recall — spaced repetition from your own notes" />
+    <meta
+      property="og:description"
+      content="Write a question and an answer. Random Recall sends it back at the right time. Free on Android."
+    />
+    <meta property="og:image" content="https://random-recall-app.web.app/assets/og-cover.png" />
+    <meta property="og:url" content="https://random-recall-app.web.app/" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="icon" href="/assets/icon-512.png" />
+    <link rel="apple-touch-icon" href="/assets/icon-512.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/assets/style.css" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "MobileApplication",
+        "name": "Random Recall: Daily Practice",
+        "alternateName": "Random Recall",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Android",
+        "description": "Turn your own notes into flashcards. Random Recall brings a question back at random with spaced repetition reminders, a daily quiz and streaks. Works offline and free.",
+        "installUrl": "https://play.google.com/store/apps/details?id=com.inkpebble.randomrecall",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": {
+          "@type": "Organization",
+          "name": "Inkpebble Studio",
+          "url": "https://random-recall-app.web.app/"
+        },
+        "featureList": [
+          "Own flashcard deck with questions, answers and topics",
+          "Spaced repetition reminders on the days and hours you choose",
+          "Practice anytime from the home screen",
+          "Daily quiz with streaks",
+          "7-day and 14-day challenge modes",
+          "Per-topic statistics",
+          "Optional cloud backup",
+          "Works offline",
+          "English and Bahasa Indonesia"
+        ]
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is spaced repetition?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Spaced repetition brings a question back after a gap of time, not all at once. Each time you answer from memory, the memory gets stronger. Research on memory calls this the spacing effect."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Random Recall free?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. There is one full version with no subscription and no in-app purchases. Ads pay for the app, so you see an occasional banner or a full-screen ad between sessions."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Random Recall work offline?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Your questions live on your phone. An account is optional and only used for backup and sync."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Do I need an account?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. You can study without an account. Sign in with an email or a Google account only if you want your deck on a new phone."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Where do my notes go?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Your questions and answers stay on your device. Nothing is sold. If you sign in, the app stores your data in Google Firebase, readable only by you."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which languages are available?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The app is available in English and Bahasa Indonesia."
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="nav" id="nav">
+      <a class="nav__brand" href="/">
+        <img src="/assets/icon-512.png" alt="" width="32" height="32" />
+        <span>Random Recall</span>
+      </a>
+      <nav class="nav__links" aria-label="Sections">
+        <a href="#how">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#screens">Screens</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <a class="btn btn--small" href="https://play.google.com/store/apps/details?id=com.inkpebble.randomrecall">Get the app</a>
+    </header>
+
+    <main id="main">
+      <!-- HERO -->
+      <section class="hero">
+        <div class="hero__glow" aria-hidden="true">
+          <span class="blob blob--1"></span>
+          <span class="blob blob--2"></span>
+          <span class="blob blob--3"></span>
+        </div>
+
+        <div class="hero__inner">
+          <div class="hero__copy">
+            <p class="eyebrow">Free on Android</p>
+            <h1>
+              Turn your notes into
+              <em>flashcards</em>
+              you actually remember.
+            </h1>
+            <p class="hero__lead">
+              Write a question. Write the answer. Random Recall brings it back at random,
+              with spaced repetition reminders, until it sticks. One full version. No
+              subscription.
+            </p>
+            <div class="hero__cta">
+              <a class="btn" href="https://play.google.com/store/apps/details?id=com.inkpebble.randomrecall">
+                <svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20">
+                  <path
+                    fill="currentColor"
+                    d="M3.6 1.8c-.3.3-.5.8-.5 1.4v17.6c0 .6.2 1.1.5 1.4l9.1-10.2L3.6 1.8Zm10.3 8.9 2.9-3.3-9.6-5.5c-.4-.2-.8-.2-1.1-.1l7.8 8.9Zm0 2.6-7.8 8.9c.3.1.7.1 1.1-.1l9.6-5.5-2.9-3.3Zm1.5-1.5 3.4 1.9c.7.4.7 1.5 0 1.9l-3.4 1.9-3-1.7 3-1.7-.1-.3 3.4-2Z"
+                  />
+                </svg>
+                Get it on Google Play
+              </a>
+              <a class="btn btn--ghost" href="#how">See how it works</a>
+            </div>
+            <ul class="hero__proof">
+              <li><strong>No</strong> subscription</li>
+              <li><strong>No</strong> question limit</li>
+              <li>Works <strong>offline</strong></li>
+            </ul>
+          </div>
+
+          <div class="hero__art">
+            <div class="phone" data-reveal>
+              <div class="phone__screen">
+                <img
+                  src="/assets/screenshots/home.png"
+                  alt="Random Recall home screen with today's streak and a start practice button"
+                  width="1080"
+                  height="1920"
+                  loading="eager"
+                />
+              </div>
+            </div>
+
+            <div class="float float--a" data-reveal>
+              <span class="float__dot"></span>
+              <div>
+                <p class="float__title">Reminder</p>
+                <p class="float__text">What is a closure in Dart?</p>
+              </div>
+            </div>
+            <div class="float float--b" data-reveal>
+              <span class="float__dot float__dot--mint"></span>
+              <div>
+                <p class="float__title">12 day streak</p>
+                <p class="float__text">Accuracy 86%</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STRIP -->
+      <section class="strip" aria-label="Highlights">
+        <ul>
+          <li><span>⚡</span> A few seconds a day</li>
+          <li><span>🎯</span> Active recall, not re-reading</li>
+          <li><span>🔔</span> Reminders on your days and hours</li>
+          <li><span>📴</span> Offline first</li>
+        </ul>
+      </section>
+
+      <!-- HOW -->
+      <section class="section" id="how">
+        <div class="section__head" data-reveal>
+          <p class="eyebrow">How it works</p>
+          <h2>Three steps. Then a habit.</h2>
+          <p class="section__lead">
+            You do not build a schedule by hand. You write the cards and pick the hours.
+            The app handles the rest.
+          </p>
+        </div>
+
+        <ol class="steps">
+          <li data-reveal>
+            <span class="steps__num">01</span>
+            <h3>Write a question</h3>
+            <p>
+              Add a question and its answer. Group them by topic: coffee, networking,
+              a language you are learning, an exam you must pass.
+            </p>
+          </li>
+          <li data-reveal>
+            <span class="steps__num">02</span>
+            <h3>Choose the hours</h3>
+            <p>
+              Pick the days and the hours. Pick how many reminders a day you want. A few
+              is enough. The app sends them.
+            </p>
+          </li>
+          <li data-reveal>
+            <span class="steps__num">03</span>
+            <h3>Answer from memory</h3>
+            <p>
+              A notification arrives. Answer in your head. Open the answer. Mark it right
+              or wrong. The topics that are weak come back sooner.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <!-- WHY -->
+      <section class="section section--dark" id="why">
+        <div class="section__head" data-reveal>
+          <p class="eyebrow">Why it works</p>
+          <h2>Two old findings. One small app.</h2>
+          <p class="section__lead">
+            Re-reading a note feels productive. It does very little. These two methods do
+            the work instead.
+          </p>
+        </div>
+
+        <div class="cards cards--two">
+          <article class="card" data-reveal>
+            <span class="card__icon">🧠</span>
+            <h3>Active recall</h3>
+            <p>
+              You pull the answer from your head before you look. That effort is what
+              makes the memory. Reading the answer again teaches almost nothing.
+            </p>
+          </article>
+          <article class="card" data-reveal>
+            <span class="card__icon">⏳</span>
+            <h3>Spaced repetition</h3>
+            <p>
+              The same question returns after a gap of days. Each return costs less
+              effort and holds longer. Random Recall puts a gap between the reminders for
+              you.
+            </p>
+          </article>
+        </div>
+
+        <p class="callout" data-reveal>
+          Most students spend hours building a study system. Random Recall asks for a
+          question and an answer, and then does the scheduling.
+        </p>
+      </section>
+
+      <!-- FEATURES -->
+      <section class="section" id="features">
+        <div class="section__head" data-reveal>
+          <p class="eyebrow">What is inside</p>
+          <h2>Everything is unlocked.</h2>
+          <p class="section__lead">
+            No tier, no upgrade button, no limit on the number of questions.
+          </p>
+        </div>
+
+        <div class="cards cards--three">
+          <article class="card" data-reveal>
+            <span class="card__icon">🗂️</span>
+            <h3>Your own deck</h3>
+            <p>Questions, answers and topics. As many as you want.</p>
+          </article>
+          <article class="card" data-reveal>
+            <span class="card__icon">🔔</span>
+            <h3>Spaced reminders</h3>
+            <p>From a few to many times a day, on the days you choose.</p>
+          </article>
+          <article class="card" data-reveal>
+            <span class="card__icon">▶️</span>
+            <h3>Practice anytime</h3>
+            <p>Start a session from the home screen. No need to wait for a reminder.</p>
+          </article>
+          <article class="card" data-reveal>
+            <span class="card__icon">🔥</span>
+            <h3>Daily quiz and streaks</h3>
+            <p>A short quiz each day, so the habit builds itself.</p>
+          </article>
+          <article class="card" data-reveal>
+            <span class="card__icon">🏅</span>
+            <h3>Challenges and badges</h3>
+            <p>7-day and 14-day modes, with badges and titles to earn.</p>
+          </article>
+          <article class="card" data-reveal>
+            <span class="card__icon">📊</span>
+            <h3>Per-topic stats</h3>
+            <p>Accuracy, attempts and the weak spots that need another pass.</p>
+          </article>
+          <article class="card" data-reveal>
+            <span class="card__icon">☁️</span>
+            <h3>Optional backup</h3>
+            <p>Sign in and your deck follows you to a new phone.</p>
+          </article>
+          <article class="card" data-reveal>
+            <span class="card__icon">🩺</span>
+            <h3>Reminder check</h3>
+            <p>
+              One screen tests the reminder and shows the battery steps for your phone
+              brand when a reminder goes quiet.
+            </p>
+          </article>
+          <article class="card" data-reveal>
+            <span class="card__icon">🌏</span>
+            <h3>English and Indonesian</h3>
+            <p>Two full languages, chosen on the device.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- SCREENS -->
+      <section class="section section--tint" id="screens">
+        <div class="section__head" data-reveal>
+          <p class="eyebrow">A look inside</p>
+          <h2>Quiet screens. Nothing to learn.</h2>
+        </div>
+
+        <div class="gallery" data-reveal>
+          <figure>
+            <img src="/assets/screenshots/home.png" alt="Home screen with streak and practice button" width="1080" height="1920" loading="lazy" />
+            <figcaption>Home</figcaption>
+          </figure>
+          <figure>
+            <img src="/assets/screenshots/question.png" alt="A question shown from a reminder" width="1080" height="1920" loading="lazy" />
+            <figcaption>The question</figcaption>
+          </figure>
+          <figure>
+            <img src="/assets/screenshots/answer.png" alt="The answer revealed with right and wrong buttons" width="1080" height="1920" loading="lazy" />
+            <figcaption>The answer</figcaption>
+          </figure>
+          <figure>
+            <img src="/assets/screenshots/questions.png" alt="List of questions grouped by topic" width="1080" height="1920" loading="lazy" />
+            <figcaption>Your questions</figcaption>
+          </figure>
+          <figure>
+            <img src="/assets/screenshots/settings.png" alt="Settings screen with reminder options" width="1080" height="1920" loading="lazy" />
+            <figcaption>Settings</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- MODEL -->
+      <section class="section" id="model">
+        <div class="model" data-reveal>
+          <div>
+            <p class="eyebrow">The deal</p>
+            <h2>One version. Ads, not a paywall.</h2>
+            <p>
+              Every feature is open to every user. There is no subscription and no
+              in-app purchase. The app shows an occasional banner, and a full-screen ad
+              between sessions, and that is how it stays free.
+            </p>
+            <p>
+              Your questions live on your phone. An account is optional and only used for
+              backup. Nothing is sold.
+            </p>
+          </div>
+          <ul class="ticks">
+            <li>No subscription</li>
+            <li>No in-app purchase</li>
+            <li>No locked features</li>
+            <li>No question limit</li>
+            <li>No account needed</li>
+            <li>No data sold</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="section section--tint" id="faq">
+        <div class="section__head" data-reveal>
+          <p class="eyebrow">Questions</p>
+          <h2>Short answers.</h2>
+        </div>
+
+        <div class="faq">
+          <details data-reveal>
+            <summary>What is spaced repetition?</summary>
+            <p>
+              Spaced repetition brings a question back after a gap of time, not all at
+              once. Each time you answer from memory, the memory gets stronger. Research
+              on memory calls this the spacing effect.
+            </p>
+          </details>
+          <details data-reveal>
+            <summary>Is Random Recall free?</summary>
+            <p>
+              Yes. There is one full version with no subscription and no in-app purchases.
+              Ads pay for the app, so you see an occasional banner or a full-screen ad
+              between sessions.
+            </p>
+          </details>
+          <details data-reveal>
+            <summary>Does it work offline?</summary>
+            <p>
+              Yes. Your questions live on your phone. An account is optional and only used
+              for backup and sync.
+            </p>
+          </details>
+          <details data-reveal>
+            <summary>Do I need an account?</summary>
+            <p>
+              No. You can study without an account. Sign in with an email or a Google
+              account only if you want your deck on a new phone.
+            </p>
+          </details>
+          <details data-reveal>
+            <summary>Where do my notes go?</summary>
+            <p>
+              Your questions and answers stay on your device. Nothing is sold. If you sign
+              in, the app stores your data in Google Firebase, readable only by you. See
+              the <a href="/privacy/">privacy policy</a>.
+            </p>
+          </details>
+          <details data-reveal>
+            <summary>What do I need to run it?</summary>
+            <p>
+              An Android phone. The app is on Google Play and takes a few seconds to
+              install.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <!-- CTA -->
+      <section class="cta">
+        <div class="cta__glow" aria-hidden="true"></div>
+        <div class="cta__inner" data-reveal>
+          <h2>Your notes are already there. Give them a system.</h2>
+          <p>Write one card tonight. The reminder comes tomorrow.</p>
+          <a class="btn btn--light" href="https://play.google.com/store/apps/details?id=com.inkpebble.randomrecall">
+            Get Random Recall on Google Play
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="foot__inner">
+        <div class="foot__brand">
+          <img src="/assets/icon-512.png" alt="" width="28" height="28" />
+          <span>Random Recall · Inkpebble Studio</span>
+        </div>
+        <nav aria-label="Footer">
+          <a href="/privacy/">Privacy policy</a>
+          <a href="/privacy/delete-account.html">Delete account</a>
+          <a href="https://play.google.com/store/apps/details?id=com.inkpebble.randomrecall">Google Play</a>
+          <a href="mailto:agustiarfalahi@gmail.com">Email</a>
+        </nav>
+        <p class="foot__note">Made in Indonesia. English and Bahasa Indonesia.</p>
+      </div>
+    </footer>
+
+    <script src="/assets/main.js" defer></script>
+  </body>
+</html>

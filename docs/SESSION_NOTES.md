@@ -1537,3 +1537,34 @@ instead. Rule of thumb: **when `develop` is behind `main`, cut the release branc
 
 **Also learned:** `tools/bump_version.py --version` takes a bare `x.y.z` and always computes `+N`
 itself; passing `1.2.2+60` is rejected with `--version must look like 1.2.3`.
+
+## 40. Landing page on Firebase Hosting (2026-12-05)
+
+**Why Firebase Hosting.** The privacy policy now lives on GitHub Pages, and Pages needs a public
+repository on a free plan. The user wants the repository private. A private repository removes the
+Pages site, and the Play Console and AdMob links would break. Firebase Hosting serves files at
+deploy time and does not read GitHub, so both needs fit in one place: private repo, public site.
+
+**What was added.** A `site/` folder with `index.html`, `assets/style.css`, `assets/main.js`,
+copied screenshots, the icon and a social cover, plus a copy of `docs/privacy/`. A root
+`firebase.json` publishes `site/` with cache and security headers. `site/README.md` holds the deploy
+steps. The page carries `MobileApplication` and `FAQPage` JSON-LD for Google and AI answer engines.
+
+**Copy rule.** The page repeats store claims: free, no subscription, offline, no data sold. These
+come from `store/PLAY_STORE_LISTING.md`, so a change to one needs the same change in the other.
+`tools/check_claims.py` reads `store/` only. It does not read `site/`.
+
+**Deploy (2026-12-05).** `firebase-tools` 15.38.1 came from npm. The owner signed in as
+`agustiarfalahi@gmail.com`. A root `.firebaserc` links project `random-recall-app`. The hosting
+site ID is also `random-recall-app`, so the free URL is `https://random-recall-app.web.app/`.
+`firebase deploy --only hosting` uploaded 14 files and released a version.
+
+**Checked after the deploy.** Every path answered 200 with the right content type: `/`,
+`/assets/style.css`, `/assets/main.js`, `/assets/icon-512.png`, `/assets/screenshots/home.png`,
+`/assets/og-cover.png`, `/privacy/`, `/privacy/delete-account.html` and `/privacy/style.css`.
+The canonical URL, `og:image` and `og:url` now hold the absolute domain.
+
+**Not covered.** The page has not been viewed in a browser at any width. The privacy copy exists
+twice (`docs/privacy/` and `site/privacy/`) until Pages is turned off. Keep them the same or
+delete one. The Play Console and AdMob URLs still point at GitHub Pages, and they need a manual
+change in the consoles.

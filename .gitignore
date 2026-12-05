@@ -57,3 +57,6 @@ dart-defines.json
 
 # Superpowers SDD workspace (scratch — briefs, reports, review packages)
 .superpowers/
+
+# Firebase CLI deploy cache
+.firebase/
