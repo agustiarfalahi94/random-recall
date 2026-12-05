@@ -8,6 +8,7 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 ## [Unreleased]
 
 ### Added
+- **`app-ads.txt` is served, so AdMob can verify the website.** AdMob reads a seller file from the developer website named in the Play listing. `site/app-ads.txt` now answers at the domain root with publisher `pub-5748487724665031`. Without it AdMob keeps the app on "Requires review", and a buyer has less reason to pay for an inventory it cannot verify.
 - **Account deletion now works on the website, without the app.** The public delete page told the reader to open the app, or to wait up to 30 days for an email reply. It now signs the reader in with Google or with email and password, deletes every stored question, topic, practice record and profile field, deletes the sign-in account itself, and signs out. It runs on the visitor's own session and the existing Firestore rules, so it needs no server and no paid Firebase plan. The page still works as a plain email request while the form is switched off.
 - **`store/DEPLOYMENT_RUNBOOK.md` — one fixed path from a merged release to a live app.** The runbook lists the permissions Tama must grant, the one-time store settings and App content rows, the five files to send for each release, the upload steps to Internal testing, the five device checks, the promotion step, and a table of failures with their fix. Every step that needs a permission the owner does not hold is written as a request to Tama, so no release stalls on a screen the owner cannot open.
 

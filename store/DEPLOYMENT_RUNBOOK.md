@@ -86,6 +86,21 @@ give a page that only explains a policy.
 AdMob reads the developer website from the Play listing. A4 puts it there. Then AdMob can find
 `app-ads.txt` on that host.
 
+### A4b. The app-ads.txt file — already published
+
+`site/app-ads.txt` is live at https://random-recall-app.web.app/app-ads.txt. It holds one line:
+
+```
+google.com, pub-5748487724665031, DIRECT, f08c47fec0942fa0
+```
+
+The file must sit at the domain root. A copy in a subfolder is not found. The domain must match
+the developer website in the Play listing, character for character.
+
+The page "We couldn't verify …" appears until both A2 and A4 are done. It is not a failure of
+the app. AdMob says "We didn't find a developer website in your app listing on Google Play", which
+is a Play Console value, not a file on this site.
+
 ### A5. Confirm the deletion page works — owner
 
 1. Open https://random-recall-app.web.app/privacy/delete-account.html.

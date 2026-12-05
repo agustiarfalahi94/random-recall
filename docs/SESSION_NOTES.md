@@ -1607,3 +1607,27 @@ to Tama.
 
 **Not covered.** No account has actually been deleted through the form: that needs a real test
 account and a real password. Do A5 in the runbook before a release depends on it.
+
+## 42. app-ads.txt, and why AdMob said it could not verify the app (2026-12-05)
+
+**The AdMob banner.** "We couldn't verify Random Recall: Daily Practice (Android)" is not an app
+failure. The page names the cause itself: "We didn't find a developer website in your app listing
+on Google Play." AdMob crawls the developer website in the Play listing and reads
+`https://<that-domain>/app-ads.txt`. With no website in the listing there is nothing to crawl, so
+the check fails before it ever reaches a file.
+
+**What was added.** `site/app-ads.txt` with one line:
+`google.com, pub-5748487724665031, DIRECT, f08c47fec0942fa0`, taken from the AdMob snippet. It is
+at the domain root because AdMob looks only there. Deployed and checked: 200, `text/plain`, body
+matches.
+
+The `f08c47fec0942fa0` value is Google's certification authority ID. It is the same in every
+app-ads.txt for every publisher, so it is not a secret and not account-specific.
+
+**Two remaining steps are in Play Console, not on this site.** The developer website field must
+hold `https://random-recall-app.web.app/`, and AdMob → App settings → **Link to Google Play** must
+point at the package. Until both exist AdMob cannot start the crawl, and it keeps the app on
+"Requires review".
+
+**Not covered.** The AdMob crawl has not run against the new file: it needs the Play listing field
+first.
