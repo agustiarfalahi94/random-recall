@@ -48,6 +48,10 @@ The delete page can remove an account by itself. It needs one public setting fil
 
 Until step 5 the page hides the form and keeps the email request. It stays compliant.
 
+Done on 2026-12-05: the Web app `delete-account-page` exists
+(`1:737631418905:web:a01175c2c8c7809981c888`) and its four values are in both copies of
+`firebase-config.js`. Create the app again only if it is deleted.
+
 Check App Check in the console. If Firestore enforcement is on, a browser without a token is
 refused and the page says so. Either keep enforcement off for web or add a reCAPTCHA key for the
 web app.

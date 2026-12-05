@@ -5,20 +5,19 @@
  * grant nothing on their own: the Firestore rules and the sign-in still decide
  * what the page may touch.
  *
- * Where to get them, one time only:
- *   1. Open https://console.firebase.google.com/project/random-recall-app/settings/general
- *   2. Scroll to "Your apps" and click the web icon (</>) to add a Web app.
- *   3. Name it "delete-account-page". Do not tick Firebase Hosting.
- *   4. Copy `apiKey`, `authDomain`, `projectId` and `appId` from the snippet
- *      into the four empty values below.
+ * This is the "delete-account-page" Web app in project `random-recall-app`.
+ * Its identifier is 1:737631418905:web:a01175c2c8c7809981c888. Print the values
+ * again with:
+ *
+ *   firebase apps:sdkconfig WEB 1:737631418905:web:a01175c2c8c7809981c888
  *
  * While apiKey is empty the page hides the form and says the form is not on
  * yet. The email route still works, so the page stays compliant.
  */
 
 window.RANDOM_RECALL_FIREBASE = {
-  apiKey: "",
+  apiKey: "AIzaSyA_55KbQTLkfVtty58hNBYALvn6u-046R0",
   authDomain: "random-recall-app.firebaseapp.com",
   projectId: "random-recall-app",
-  appId: "",
+  appId: "1:737631418905:web:a01175c2c8c7809981c888",
 };
