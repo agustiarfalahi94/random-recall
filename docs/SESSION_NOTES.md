@@ -1199,3 +1199,29 @@ What is already covered without a device: the restore path has unit coverage (to
 pagination, orphaned-score drop, the `dataFound` fix for categories-only users) in
 `test/core/sync/`. What only a real install can show is the Firebase round trip plus the Play-signing
 certificate — and that last one is the failure mode of 0.14.4 (see §18).
+
+## 30. Release Preflight ran for the first time (2026-12-04)
+
+§23a built the dry-run path but never used it, so the gate that decides whether a tag becomes a
+release had produced exactly zero output. It has now run both ways.
+
+**CI, via the label.** PR #66 got the `preflight-dry-run` label (adding a label fires the workflow only
+because `pull_request.types` includes `labeled`), run
+[47297616651](https://github.com/agustiarfalahi94/random-recall/actions/runs/47297616651): analyze,
+tests, build and preflight all green, release job skipped as it should be on a non-tag. The step printed
+`Random Recall — release preflight (… · version 1.1.1+58 · dry run)`, then `PASS versionCode 58 …
+last release tag v0.14.4 carries versionCode 57`, certificates `4 registered (3 required)`,
+`12 64-bit libraries in app-release.aab` all 16 KB aligned, and store copy
+`2232/4000` + `2382/4000` with the 1.1.1 notes at `324/500` + `339/500`. Verbatim output is in
+`CI_CD_SETUP.md` → "First real run of both paths".
+
+**Tag mode, locally, without pushing a tag.** The dry run reports the two version checks as INFO, so
+it cannot show whether the `git tag -d` hiding step works. A throwaway local tag `v1.1.1` proved
+both branches on the same commit: with the tag present preflight fails with
+`last release tag v1.1.1 carries versionCode 58 — bump the build number` and
+`tag v1.1.1 already exists`; after `git tag -d v1.1.1` (what the workflow does) it passes against
+`v0.14.4 (57)`. The tag was deleted and never pushed — the tag list is unchanged.
+
+Still untested until a real tag: the workflow's `case "$GITHUB_REF"` branch selection and the
+runner's `git fetch --tags --force`. Neither changes what the script decides, which is why the local
+simulation is a fair substitute.
