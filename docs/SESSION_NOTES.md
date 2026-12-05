@@ -1262,6 +1262,46 @@ re-authentication.
 That is a Firebase Authentication console check, not something the repo can answer, and such an
 account cannot sign in at all after this change.
 
+## 35. The interval cap: no card outlives one pass through the deck (2026-12-05)
+
+The simulation that measured §33 found the ladder working only in a band. With 1–5 cards almost
+every reminder was a top-up; with 50 cards at 3 a day every due card arrived late. The cause was
+simple and embarrassing: the ladder is a function of the streak, and the streak says nothing about
+how many cards the user owns. A mastered card in a 50-card deck got a 75-day step while one pass
+through that deck takes 16 days, so the card was not due on any of its four passes and every slot of
+those passes was filled from the top-up tier. The schedule was present in the code and absent from
+the behaviour.
+
+**The fix.** `reviewIntervalCap(cardCount:, dailyCount:)` returns `cardCount ~/ dailyCount`, clamped
+to 1…75, and every rung is `min(rung, cap)`. Floored, not rounded, because the goal is "due by its
+turn", and a cap rounded up (17 for 50÷3) would be one day longer than the pass, which is exactly the
+late-week bug in miniature. 50 cards at 3 a day → 16, 10 at 3 → 3, 5 at 3 → 1, 1 at 3 → 1. A daily
+count of 0 or less cannot happen (`computeSlots` returns early), but it returns the raw ladder rather
+than dividing by zero.
+
+**Deliberately not folded in: active days.** A user who asks for reminders Mon/Wed/Fri has a true
+cycle of `cardCount × 7 ÷ (3 × dailyCount)` days, longer than the cap. Folding that in would raise
+the cap, and raising it is the failure direction — every error here should make a card due sooner,
+never later, because a card that is due too early is still in the pool while a card that is due too
+late is skipped.
+
+**Where it sits.** `reviewIntervalDays`, `reviewDueAt` and `isReviewDue` grew an optional `maxDays`;
+null keeps the raw ladder, so every existing ladder test is unchanged and the cap is tested on its
+own. `computeSlots` computes it once from `questionIds.length` and `frequency` and passes it into
+`_pickQuestion`. No schema, no sync, no settings — the cap is derived from numbers the scheduler
+already has.
+
+**Tests.** Two new groups (5 cap tests, 1 capped-deck due test) and three scheduler fixtures re-based,
+because in a small collection almost everything is now due and the old fixtures no longer described
+a not-due card: two cards at one a day caps at two days, six cards at two a day at three days, nine
+cards at two at four days. Two of them also had to move from "three days ago" to "four days ago"
+because the scheduler's `now` in that group is 07:00 while the file's shared `now` is 09:00 — a
+three-day-old card was not yet due at 07:00. `flutter test test/core/notifications/` → 63/63.
+
+**Not covered.** §34 (the 1.2.0 packaging note) lives on `release/v1.2.0`, not on `develop`; it merges
+back with the release PR and reads between this section and §33. If it lands after this one, renumber
+rather than leaving 35 above 34.
+
 ## 33. SRS-lite: a due date per card, derived not stored (2026-12-05)
 
 The 1.1.x reminder draw (§26) decided *who wins* inside a pool, but nothing made a card return

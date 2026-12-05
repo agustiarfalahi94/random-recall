@@ -28,6 +28,13 @@ import '../../models/question_practice.dart';
 /// | 4 | 16 days |
 /// | 5 | 35 days |
 /// | 6 or more | 75 days |
+///
+/// The ladder is not used raw: a long step is only worth having if the card
+/// actually comes round again inside it. With 50 cards at 3 a day one pass
+/// through the collection takes 16 days, so a 75-day step would hold a card out
+/// of the draw for five passes — every one of its turns is filled by a top-up
+/// instead, which is the opposite of what a schedule is for. [reviewIntervalCap]
+/// shortens every step so no card can be pushed past its turn.
 const List<int> kReviewIntervalDays = <int>[1, 3, 7, 16, 35, 75];
 
 /// Days until a card with [consecutiveCorrect] right answers in a row is due.
@@ -35,25 +42,53 @@ const List<int> kReviewIntervalDays = <int>[1, 3, 7, 16, 35, 75];
 /// A streak of 0 (the last answer was wrong, or there is no history) still gets
 /// one day: the card is due tomorrow morning, not the same minute, so a wrong
 /// answer cannot loop the same card through today's remaining slots.
-int reviewIntervalDays(int consecutiveCorrect) {
+///
+/// [maxDays] caps the step — see [reviewIntervalCap]. Omitted (null) means the
+/// raw ladder, which is what the ladder tests and any caller without a
+/// collection size to hand should use.
+int reviewIntervalDays(int consecutiveCorrect, {int? maxDays}) {
   final step = consecutiveCorrect <= 1 ? 0 : consecutiveCorrect - 1;
-  return kReviewIntervalDays[step.clamp(0, kReviewIntervalDays.length - 1)];
+  final days =
+      kReviewIntervalDays[step.clamp(0, kReviewIntervalDays.length - 1)];
+  if (maxDays == null) return days;
+  return days < maxDays ? days : maxDays;
+}
+
+/// The longest interval worth using for a collection this size.
+///
+/// One pass through `cardCount` cards at `dailyCount` a day takes
+/// `cardCount / dailyCount` days, so a step longer than that guarantees the card
+/// misses its turn: the daily draw runs out of due cards, tops the day up from
+/// whatever is left, and the long-interval card is only reached by that top-up.
+/// Capping at the whole-day length of one pass keeps every card due by the time
+/// its turn comes round — it can arrive early, never late.
+///
+/// Deliberately uses the daily count the user set, not the number of active
+/// days: a user who only wants reminders three days a week has a longer true
+/// cycle, so the cap here lands shorter than needed. Shorter only ever makes a
+/// card due sooner, which the weekly rule already handles.
+int reviewIntervalCap({required int cardCount, required int dailyCount}) {
+  if (cardCount <= 0) return 1;
+  if (dailyCount <= 0) return kReviewIntervalDays.last;
+  return (cardCount ~/ dailyCount).clamp(1, kReviewIntervalDays.last);
 }
 
 /// When [practice] next falls due, or null when it is due already.
 ///
 /// Null means "no schedule to wait for": the card was never answered, so it
 /// should be in the draw now.
-DateTime? reviewDueAt(QuestionPractice? practice) {
+DateTime? reviewDueAt(QuestionPractice? practice, {int? maxDays}) {
   final last = practice?.lastAnsweredAt;
   if (practice == null || last == null) return null;
   return last.add(
-    Duration(days: reviewIntervalDays(practice.consecutiveCorrect)),
+    Duration(
+      days: reviewIntervalDays(practice.consecutiveCorrect, maxDays: maxDays),
+    ),
   );
 }
 
 /// Whether [practice] has come round again at [now].
-bool isReviewDue(QuestionPractice? practice, DateTime now) {
-  final due = reviewDueAt(practice);
+bool isReviewDue(QuestionPractice? practice, DateTime now, {int? maxDays}) {
+  final due = reviewDueAt(practice, maxDays: maxDays);
   return due == null || !now.isBefore(due);
 }
