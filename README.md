@@ -48,6 +48,19 @@ flutter build appbundle --release
 python3 tools/preflight.py
 ```
 
+Repository tools:
+
+```sh
+python3 tools/check_arb_parity.py              # en/id ARB keys, placeholders, TODO strings
+tools/check_claims.py                          # every promise in store copy has an owner in code
+python3 tools/bump_version.py --minor          # dry run: version + build in every place
+python3 tools/bump_version.py --minor --apply  # write pubspec, CHANGELOG heading, AGENTS/CLAUDE token
+tools/device_reset.sh                          # force-stop the app on every attached device
+```
+
+`bump_version.py` prints — but never rewrites — the prose in `docs/` and `store/` that still mentions
+the old version; those sentences describe history and are read, not regenerated.
+
 The Firebase Android configuration is intentionally not committed. For local
 Firebase development, place the configuration file supplied by Firebase at
 `android/app/google-services.json` and keep it out of version control.

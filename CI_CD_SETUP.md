@@ -230,6 +230,50 @@ and its AAB is **debug-signed** because `KEYSTORE_PROPERTIES` / `KEYSTORE_BASE64
 tag builds only. That does not affect the checks — preflight inspects alignment and store copy,
 never the signature — but never upload a dry-run AAB to Play.
 
+## Repo gates: claims and version (2026-12-04)
+
+Two scripts sit beside `preflight.py` and cover the two things that kept costing a release cycle:
+a promise in the store listing that the code no longer keeps, and a version that disagrees with
+itself across four files.
+
+### `tools/check_claims.py` — runs on every PR
+
+`tools/claims.json` registers each user-facing promise (spaced repetition, active recall, works
+offline, unlimited questions, ads-only) with the words that state it, the files that state it and the
+files that prove it. The gate fails when:
+
+- a claim has no `proven_by`, or a file it lists no longer exists (nobody owns the promise);
+- `store/PLAY_STORE_LISTING.md`, `store/RELEASE_NOTES.md` or `README.md` contains a watched phrase
+  from the `WATCH` list in the script that no registered claim covers (a sentence nobody maintains).
+
+It warns — without failing — when a registered claim is no longer stated anywhere, because deleting
+copy is not a bug but an orphaned registry entry still needs a decision. The `WATCH` list is
+intentional: adding a new promise phrase means adding a registry entry, not editing the gate.
+
+### `tools/bump_version.py` — run before a release PR
+
+```sh
+python3 tools/bump_version.py --patch           # dry run, prints a diff
+python3 tools/bump_version.py --minor --apply   # writes it
+```
+
+The version is written in four places and only `pubspec.yaml` is machine-readable, so the others
+drifted: `CLAUDE.md` was still claiming `v0.14.1+54` when this tool was added. `--apply` updates
+`pubspec.yaml`, inserts the new `## [X.Y.Z] — date` heading under `[Unreleased]` in `CHANGELOG.md`,
+and rewrites the `vX.Y.Z+N` token in `AGENTS.md` and `CLAUDE.md`. It refuses a build number that does
+not rise (Play rejects it and preflight fails on it), and it prints every prose mention of the old
+version in `docs/` and `store/` without touching them — those sentences are history.
+
+After a bump, `python3 tools/preflight.py --dry-run` still has to pass: the versionCode comparison is
+what ties the tool to the tag.
+
+### `tools/device_reset.sh` — device hygiene
+
+`adb shell am force-stop com.inkpebble.randomrecall` on every attached device (or one, by serial),
+verified with `pidof`. This is the last command of any task that installed, launched or poked at a
+device: a phone left with the app in the foreground keeps screen, sensors and ads alive and heats up
+overnight.
+
 ## Current Workflow Branches
 
 ```

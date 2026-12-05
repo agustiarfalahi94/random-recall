@@ -1117,3 +1117,42 @@ banner is being unmounted by the excluded screens.
 
 Tests: 4 in `test/core/ads/ad_telemetry_test.dart` (the code → label map, unknown codes → `other`,
 no label may carry a digit, the stage/placement names). Suite 149/149 after this change (145 + 4).
+
+## 28. Three repo tools: claims, version, device reset (2026-12-04)
+
+Scripts, not app code: `lib/` and `test/` are untouched in this step and the suite stays at 149/149.
+All three exist because the same class of mistake has already cost a release cycle.
+
+### `tools/check_claims.py` + `tools/claims.json`
+
+The 1.1.1 docs pass had to rewrite three sentences in `store/RELEASE_NOTES.md` that described fixes
+the changelog did not contain. That is the failure mode this gate addresses: a promise a user reads
+with nothing in the repository responsible for keeping it true. `claims.json` registers five claims
+(spaced repetition, active recall, works offline, unlimited questions, ads-only), each with the words
+that state it, the files that state it and the files that prove it.
+
+Failures: no `proven_by`; a listed file missing; a `WATCH` phrase present in
+`store/PLAY_STORE_LISTING.md`, `store/RELEASE_NOTES.md` or `README.md` with no claim covering it.
+Warning only: a claim no copy states any more (removing copy is a decision, not a bug).
+
+The spaced-repetition entry carries the honest note instead of a comfortable one: the app spaces
+reminders over days and now tilts toward weak cards, but stores no per-card interval, so the entry
+points at §26 and says so. If the claim is ever challenged, that note is the answer, and if it is
+ever made into a real due-date scheduler, the entry's `proven_by` list is where the new code lands.
+
+### `tools/bump_version.py`
+
+Four places carry the version and only `pubspec.yaml` is machine-readable, so the other three drifted
+silently — the tool's first dry run found `CLAUDE.md` still claiming `v0.14.1+54` while the app was
+`1.1.1+58`. `--apply` rewrites `pubspec.yaml`, inserts `## [X.Y.Z] — date` under `[Unreleased]` in
+`CHANGELOG.md`, and replaces the `vX.Y.Z+N` token in `AGENTS.md` / `CLAUDE.md`. Dry run by default,
+refuses a build number that does not rise, and prints (never edits) prose mentions in `docs/` and
+`store/` — `SESSION_NOTES` and the release notes describe what happened and must stay as written.
+
+### `tools/device_reset.sh`
+
+The app-stop rule in `AGENTS.md` was a command to remember. The script force-stops on every attached
+device (or one, by serial) and proves it with `pidof`, so "I forgot" is no longer a failure mode.
+
+`CI_CD_SETUP.md` documents the claims gate as a CI step (it now runs in the analyze job beside the
+ARB parity check) and the bump flow; `README.md` lists all four tools next to `preflight.py`.
