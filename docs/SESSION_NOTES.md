@@ -1370,3 +1370,26 @@ above this one, newest first). The section above was renumbered from §19 to §3
 rebase (that number had since been taken by the pre-tag gate), its three CHANGELOG bullets were
 folded into the existing `### Added` list instead of opening a second one, and the settings tile was
 re-inserted above the Manage categories row because `develop` had changed the same block.
+
+## 38. The interstitial ad unit is real (2026-12-05)
+
+**What changed.** `AdMobConfig.interstitialAdUnitId` was the placeholder
+`ca-app-pub-REPLACE/REPLACE`. It is now the production unit
+`ca-app-pub-5748487724665031/3438646461`. The app ID (`…~8799782807`, tilde) is a different thing
+and was already correct; a tilde ID is the app, a slash ID is an ad unit.
+
+**Why nothing else had to change.** `AdService._preloadInterstitialAd` already returns early with
+`blocked / no_ad_unit` while `hasRealInterstitial` is false, and the show path already enforces the
+daily count and the minimum gap between ads. Filling in the constant is the whole switch — no
+screen, service or message change. `ad_funnel` already records `requested → filled → shown` for the
+`interstitial` placement, so whether the unit actually serves is visible in Analytics, not only in
+AdMob.
+
+**What to watch after the release.** If the unit was created with the wrong format in AdMob (a
+banner unit used as an interstitial), every load fails with `invalid_request` and the funnel records
+`failed / invalid_request`: no crash, no revenue, and the only symptom is an interstitial count that
+stays at zero. Check the placement's format in AdMob if that happens.
+
+**Not covered.** No device test of the interstitial. Debug builds resolve to Google's public sample
+interstitial, and the production unit exists only in a release build, so the first real check is
+after 1.2.2 is on the Internal testing track.
