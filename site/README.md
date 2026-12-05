@@ -16,6 +16,7 @@ and it is already linked in `.firebaserc` at the repo root.
 | `site/assets/screenshots/` | Phone screenshots, copied from `store/assets/screenshots/` |
 | `site/assets/icon-512.png` | App icon |
 | `site/assets/og-cover.png` | Social preview image, copied from the Play feature graphic |
+| `site/app-ads.txt` | AdMob seller record. Must be at the domain root, not in a subfolder |
 | `site/privacy/` | Copy of `docs/privacy/`. The privacy policy and the delete-account page |
 | `site/privacy/delete.js` | The delete page's form: sign in, delete the Firestore tree, delete the auth account |
 | `site/privacy/firebase-config.js` | Public Firebase web settings for that form. Empty until the owner adds a Web app |
