@@ -528,7 +528,6 @@
   },
   "profilePageTitle": "Profil",
   "nameLabel": "Nama",
-  "phoneLabel": "Nomor Telepon",
   "emailLabel": "Email",
   "changePasswordButton": "Ubah Kata Sandi",
   "deleteAccountButton": "Hapus Akun",
@@ -742,58 +741,7 @@
   "challengeStopTitle": "Hentikan Tantangan?",
   "challengeStopBody": "Ini akan mereset progres tantangan kamu saat ini. Yakin?",
   "challengeStopAction": "Hentikan",
-  "continueWithPhone": "Lanjutkan dengan Nomor Telepon",
-  "phoneAuthTitle": "Nomor Telepon",
-  "phoneAuthEnterNumber": "Masukkan nomor telepon Anda",
-  "phoneAuthSendOtp": "Kirim OTP",
-  "phoneAuthEnterCode": "Masukkan kode 6 digit",
-  "phoneAuthCodeSentTo": "Kode dikirim ke {phone}",
-  "@phoneAuthCodeSentTo": {
-    "placeholders": {
-      "phone": {
-        "type": "String"
-      }
-    }
-  },
-  "phoneAuthVerify": "Verifikasi",
-  "phoneAuthResend": "Kirim Ulang",
-  "phoneAuthResendIn": "Kirim ulang dalam {seconds}d",
-  "@phoneAuthResendIn": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
-  "phoneAuthInvalidCode": "Kode verifikasi tidak valid. Coba lagi.",
-  "phoneAuthTooManyRequests": "Terlalu banyak percobaan. Coba lagi nanti.",
-  "phoneAuthCredentialInUse": "Nomor telepon ini sudah terhubung ke akun lain.",
-  "phoneAuthFailed": "Verifikasi telepon gagal. Coba lagi.",
-  "linkPhoneTitle": "Hubungkan Nomor Telepon",
-  "changePhoneTitle": "Ganti Nomor Telepon",
-  "profilePhoneLinkedLabel": "Telepon terverifikasi",
-  "profileLinkPhone": "Hubungkan nomor telepon",
-  "profileChangePhone": "Ubah",
-  "optionalEmailTitle": "Tambah Email Pemulihan",
-  "optionalEmailSubtitle": "Tambahkan alamat email agar Anda bisa memulihkan akun jika kehilangan akses ke nomor telepon.",
-  "optionalEmailAddButton": "Tambah Email",
-  "optionalEmailSkip": "Lewati",
-  "optionalEmailCreatePassword": "Buat kata sandi",
-  "optionalEmailConfirmPassword": "Konfirmasi kata sandi",
-  "optionalEmailSuccess": "Email pemulihan ditambahkan! Periksa kotak masuk Anda untuk verifikasi.",
-  "optionalEmailPasswordMismatch": "Kata sandi tidak cocok.",
-  "optionalEmailPasswordLength": "Kata sandi minimal 6 karakter.",
-  "profileAddRecoveryEmail": "Tambah email pemulihan",
-  "profileAddRecoveryEmailSubtitle": "Lindungi akun dengan alamat email cadangan",
-  "phoneDeleteReauthTitle": "Konfirmasi dengan Kode SMS",
-  "phoneDeleteReauthSubtitle": "Kami akan mengirim kode verifikasi ke {phone} untuk konfirmasi.",
-  "@phoneDeleteReauthSubtitle": {
-    "placeholders": {
-      "phone": {
-        "type": "String"
-      }
-    }
-  },
+  "passwordsDoNotMatch": "Kata sandi tidak cocok.",
   "rootWarningTitle": "Perangkat ter-root terdeteksi",
   "rootWarningBody": "Perangkat ini tampaknya ter-root atau jailbreak. Data Anda disimpan secara lokal di perangkat ini dan dicadangkan ke akun cloud pribadi Anda, tetapi perangkat yang ter-root lebih rentan terhadap aplikasi berbahaya. Kami menyarankan untuk menjaga keamanan perangkat Anda.",
   "rootWarningGotIt": "Mengerti",
@@ -811,5 +759,49 @@
   "tourReplaySubtitle": "Lihat kembali panduan interaktif",
   "adPrivacyTitle": "Pengaturan privasi iklan",
   "adPrivacySubtitle": "Tinjau atau ubah bagaimana datamu digunakan untuk iklan",
-  "adPrivacyUnavailable": "Pengaturan privasi iklan belum tersedia saat ini."
+  "adPrivacyUnavailable": "Pengaturan privasi iklan belum tersedia saat ini.",
+  "reminderHealthMenuItem": "Keandalan pengingat",
+  "reminderHealthMenuSubtitle": "Periksa apakah ponselmu memblokir pengingat",
+  "reminderHealthTitle": "Keandalan pengingat",
+  "reminderHealthIntro": "Sebagian ponsel memblokir aplikasi di latar belakang untuk menghemat baterai, sehingga pengingat berhenti datang tanpa pesan galat. Periksa tiga pengaturan di bawah ini.",
+  "reminderHealthChecking": "Memeriksa…",
+  "reminderHealthAllGood": "Semua pemeriksaan lolos — pengingat seharusnya datang tepat waktu.",
+  "reminderHealthIssues": "{count, plural, =1{1 pemeriksaan perlu diperbaiki} other{{count} pemeriksaan perlu diperbaiki}}",
+  "reminderHealthNotificationsLabel": "Notifikasi diizinkan",
+  "reminderHealthNotificationsOk": "Diizinkan",
+  "reminderHealthNotificationsBlocked": "Diblokir — pengingat tidak bisa muncul",
+  "reminderHealthExactLabel": "Alarm presisi diizinkan",
+  "reminderHealthExactOk": "Diizinkan",
+  "reminderHealthExactBlocked": "Tidak diizinkan — pengingat bisa terlambat berjam-jam",
+  "reminderHealthBatteryLabel": "Optimasi baterai mati",
+  "reminderHealthBatteryOk": "Tanpa batasan",
+  "reminderHealthBatteryBlocked": "Dibatasi — ponsel bisa menghentikan aplikasi",
+  "reminderHealthFixBtn": "Perbaiki",
+  "reminderHealthStepsTitle": "Langkah untuk {oem}",
+  "reminderHealthOpenAutostartBtn": "Buka pengaturan autostart",
+  "reminderHealthOpenBatteryBtn": "Buka pengaturan baterai",
+  "reminderHealthOpenSettingsFailed": "Tidak bisa membuka pengaturan — buka lewat aplikasi Pengaturan ponselmu.",
+  "reminderHealthTestBtn": "Kirim pengingat uji sekarang",
+  "reminderHealthTestHint": "Pengingat langsung muncul di bilah notifikasi. Kunci layar sebentar untuk memastikan pengingat tetap datang saat ponsel diam.",
+  "reminderHealthTestSent": "Pengingat uji terkirim — periksa bilah notifikasimu.",
+  "reminderHealthTestFailed": "Gagal mengirim pengingat uji: {error}",
+  "oemHyperosName": "HyperOS / MIUI",
+  "oemHyperosIntro": "Ponsel Xiaomi, Redmi, dan POCO menghentikan aplikasi latar belakang kecuali kamu mengizinkannya memulai otomatis.",
+  "oemHyperosStep1": "Pengaturan → Aplikasi → Izin → Autostart → aktifkan Random Recall.",
+  "oemHyperosStep2": "Pengaturan → Baterai → Penghemat baterai aplikasi → Random Recall → Tanpa batasan.",
+  "oemHyperosStep3": "Di Recent, tekan lama kartu Random Recall lalu ketuk ikon gembok agar ponsel tidak menutupnya.",
+  "oemColorOsName": "ColorOS / realme UI / OxygenOS",
+  "oemColorOsIntro": "Ponsel OPPO, realme, dan OnePlus membatasi aktivitas latar belakang secara bawaan.",
+  "oemColorOsStep1": "Pengaturan → Baterai → Manajemen baterai aplikasi → Random Recall → Izinkan aktivitas latar belakang.",
+  "oemColorOsStep2": "Pengaturan → Aplikasi → Peluncuran otomatis → aktifkan Random Recall.",
+  "oemColorOsStep3": "Di Recent, ketuk ⋮ pada kartu Random Recall lalu pilih Kunci.",
+  "oemFuntouchName": "Funtouch OS / OriginOS",
+  "oemFuntouchIntro": "Ponsel vivo dan iQOO memakai pengelola daya latar belakang yang agresif.",
+  "oemFuntouchStep1": "iManager → Manajer aplikasi → Autostart → aktifkan Random Recall.",
+  "oemFuntouchStep2": "Pengaturan → Baterai → Manajemen konsumsi daya latar belakang → Random Recall → izinkan penggunaan daya latar belakang.",
+  "oemFuntouchStep3": "Di Recent, tekan lama kartu Random Recall lalu pilih Kunci.",
+  "oemStockName": "Android",
+  "oemStockIntro": "Di Android standar, dua pengaturan di atas sudah cukup. Kalau pengingat tetap terlewat, pastikan Penghemat Baterai mati.",
+  "oemStockStep1": "Pengaturan → Aplikasi → Random Recall → Baterai → Tidak dibatasi.",
+  "oemStockStep2": "Pengaturan → Baterai → Penghemat Baterai → matikan saat kamu menunggu pengingat."
 }

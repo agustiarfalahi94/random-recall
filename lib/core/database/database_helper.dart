@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../models/category.dart';
 import '../../models/question.dart';
+import '../../models/question_practice.dart';
 import '../../models/score_record.dart';
 
 class DatabaseHelper {
@@ -398,6 +399,78 @@ class DatabaseHelper {
     );
     _updateController.add(null);
     return id;
+  }
+
+  /// Everything the reminder draw and the review schedule need, in one query.
+  ///
+  /// Rows come back grouped by question and newest first inside the group, so
+  /// the first row of a group is that question's latest answer (`lastAnsweredAt`,
+  /// `lastWasCorrect`) and the leading run of correct rows is its streak
+  /// (`consecutiveCorrect`), which the review ladder turns into a due date. One
+  /// ordered pass instead of an aggregate plus a recent-answers read, and no
+  /// dependency on a SQLite version with window functions.
+  ///
+  /// Ordering by `answered_at` then `id` keeps two answers stamped in the same
+  /// millisecond in insertion order, so an undo that deletes the newest row
+  /// really does shorten the history it is counted from. `answered_at` is the
+  /// ISO-8601 string `ScoreRecord.toMap` writes — the same shape a restore
+  /// copies back — which sorts chronologically as text.
+  Future<Map<int, QuestionPractice>> getQuestionPractice() async {
+    final db = await database;
+    final rows = await db.query(
+      _tableScoreRecords,
+      columns: ['question_id', 'is_correct', 'answered_at'],
+      orderBy: 'question_id ASC, answered_at DESC, id DESC',
+    );
+
+    final practice = <int, QuestionPractice>{};
+    int? groupId;
+    var total = 0;
+    var correctCount = 0;
+    var streak = 0;
+    var streakRunning = true;
+    String? newestAnsweredAt;
+    bool? newestWasCorrect;
+
+    void flush() {
+      final id = groupId;
+      if (id == null) return;
+      practice[id] = QuestionPractice(
+        questionId: id,
+        lastAnsweredAt: DateTime.tryParse(newestAnsweredAt ?? ''),
+        lastWasCorrect: newestWasCorrect,
+        totalAnswers: total,
+        correctAnswers: correctCount,
+        consecutiveCorrect: streak,
+      );
+    }
+
+    for (final row in rows) {
+      final id = row['question_id'] as int;
+      final isCorrect = (row['is_correct'] as int) == 1;
+      if (id != groupId) {
+        flush();
+        groupId = id;
+        total = 0;
+        correctCount = 0;
+        streak = 0;
+        streakRunning = true;
+        newestAnsweredAt = row['answered_at']?.toString();
+        newestWasCorrect = isCorrect;
+      }
+      total += 1;
+      if (isCorrect) correctCount += 1;
+      if (streakRunning) {
+        if (isCorrect) {
+          streak += 1;
+        } else {
+          streakRunning = false;
+        }
+      }
+    }
+    flush();
+
+    return practice;
   }
 
   Future<List<ScoreRecord>> getAllScoreRecords({int? categoryId}) async {

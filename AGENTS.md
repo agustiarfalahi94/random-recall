@@ -4,7 +4,7 @@
 
 ## Project
 
-- Random Recall — Flutter quiz/notification app. v1.1.1+58 · Flutter 3.41.6 · Firebase (Auth, Firestore, Storage, Analytics, Crashlytics, Performance, Remote Config, App Check) · AdMob (**enabled** — `kAdsEnabled = true`; ads are the only revenue) · sqflite · provider · l10n EN/ID · Android-first (`com.inkpebble.randomrecall`).
+- Random Recall — Flutter quiz/notification app. v1.2.1+59 · Flutter 3.41.6 · Firebase (Auth, Firestore, Storage, Analytics, Crashlytics, Performance, Remote Config, App Check) · AdMob (**enabled** — `kAdsEnabled = true`; ads are the only revenue) · sqflite · provider · l10n EN/ID · Android-first (`com.inkpebble.randomrecall`).
 - **One full version, no subscription.** Every feature is unlocked for every user; there is no paywall, no entitlement, and no IAP SDK.
 - **Version scheme `MAJOR.MINOR.PATCH`** — the major number moved to `1` because the app is live on Play for real users; a minor bump marks a major fix (the Google Sign-In repair that made cloud backup work again); a patch bump marks the minor fixes and stability work that keep the next upload from regressing. The `+N` build number still rises by exactly one per store upload.
 
@@ -14,6 +14,7 @@
 - Feature/fix work: branch off `develop` → PR into `develop`.
 - Release: branch `release/X.Y.Z` → PR into `main` → merge → annotated tag `vX.Y.Z` → push tag. Then PR the same branch back into `develop` (the merge does not carry over by itself).
 - **`main` must already contain every fix before anything is uploaded to Play.** The release PR (`release/X.Y.Z` ← `develop`) is what puts them there: merge it into `main`, tag that commit, and build the upload AAB from it. Never upload an AAB built from `develop` or a feature branch that `main` does not contain — the store build would disagree with the repository, and any hotfix would have to be replayed twice.
+- **Every upload lands on the Internal testing track first.** Build the AAB from the tagged `main` commit, upload it to *Internal testing* rather than production, install that exact build from Play on a device, and check it once there — it installs, it opens, sign-in works, one reminder fires. Promote the same release to production only after that. Nothing reaches production having been tried for the first time in production.
 - CI runs on `v*` tags and on PRs only — a plain branch push builds nothing. A PR labelled `preflight-dry-run` (or a manual run from the Actions tab, once the workflow is on `main`) also builds the release AAB and runs `tools/preflight.py --dry-run`, so the release gate can be tested without a tag.
 - CI is strict: `flutter analyze` (0 issues required), format check, en/id ARB parity (`tools/check_arb_parity.py`), the full test suite, debug APK compile check, and on a `v*` tag `tools/preflight.py` as a release gate plus a release APK **and** release AAB attached to a GitHub Release (the AAB is the Play upload artifact).
 
@@ -22,7 +23,7 @@
 ```bash
 flutter analyze                 # must say "No issues found!"
 dart format --output=none --set-exit-if-changed lib/ test/
-flutter test                    # 133/133
+flutter test                    # 165/165
 flutter build apk --debug       # when native code or deps changed
 python3 tools/preflight.py      # before ANY v* tag — see below
 ```

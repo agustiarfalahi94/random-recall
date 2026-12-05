@@ -9,6 +9,9 @@ with English and Bahasa Indonesia localization.
 
 - Create and manage question categories.
 - Receive configurable daily recall notifications.
+- Diagnose late or missing reminders: one screen checks notification, exact-alarm
+  and battery-optimisation state, shows OEM-specific steps (HyperOS, ColorOS,
+  Funtouch) and sends a test reminder.
 - Answer questions from a focused notification flow.
 - Track streaks, challenges and progress.
 - Add an optional profile and sync data across devices.
@@ -47,6 +50,19 @@ Before tagging a release, run the gate (it reads the built bundle, so build it f
 flutter build appbundle --release
 python3 tools/preflight.py
 ```
+
+Repository tools:
+
+```sh
+python3 tools/check_arb_parity.py              # en/id ARB keys, placeholders, TODO strings
+tools/check_claims.py                          # every promise in store copy has an owner in code
+python3 tools/bump_version.py --minor          # dry run: version + build in every place
+python3 tools/bump_version.py --minor --apply  # write pubspec, CHANGELOG heading, AGENTS/CLAUDE token
+tools/device_reset.sh                          # force-stop the app on every attached device
+```
+
+`bump_version.py` prints — but never rewrites — the prose in `docs/` and `store/` that still mentions
+the old version; those sentences describe history and are read, not regenerated.
 
 The Firebase Android configuration is intentionally not committed. For local
 Firebase development, place the configuration file supplied by Firebase at
@@ -125,7 +141,9 @@ GitHub" option, and only the Play Developer API can push a bundle. See
 - `lib/screens/` — user-facing flows and study sessions.
 - `lib/core/auth/` — authentication and account lifecycle.
 - `lib/core/sync/` — local/Firestore synchronization.
-- `lib/core/notifications/` — scheduled and interactive reminders.
+- `lib/core/notifications/` — scheduled and interactive reminders, plus
+  `reminder_health.dart` (the OEM/permission probe behind Settings → Reminder
+  reliability).
 - `lib/core/ads/` — AdMob banner/interstitial serving, frequency caps and the
   keyboard/excluded-screen rules.
 - `firestore.rules` — backend authorization boundary.

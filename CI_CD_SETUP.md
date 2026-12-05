@@ -230,6 +230,110 @@ and its AAB is **debug-signed** because `KEYSTORE_PROPERTIES` / `KEYSTORE_BASE64
 tag builds only. That does not affect the checks — preflight inspects alignment and store copy,
 never the signature — but never upload a dry-run AAB to Play.
 
+### First real run of both paths (2026-12-04)
+
+The gate had never executed. It has now run once through the label path, and the tag path was
+exercised locally against a temporary tag that was deleted and never pushed.
+
+**Through CI**, PR #66 labelled `preflight-dry-run`, run
+[47297616651](https://github.com/agustiarfalahi94/random-recall/actions/runs/47297616651): Code
+Analysis, Unit & Widget Tests, Build APK & AAB and Release Preflight all succeeded, `Create GitHub
+Release` was skipped (not a tag) — exactly the shape the workflow should have. The preflight step
+printed, verbatim:
+
+```text
+##[notice]Dry run — tag-only checks are reported as INFO.
+Random Recall — release preflight (com.inkpebble.randomrecall · version 1.1.1+58 · dry run)
+------------------------------------------------------------------------------
+
+  PASS  versionCode 58 (from 1.1.1+58)
+        last release tag v0.14.4 carries versionCode 57
+
+  PASS  4 certificate hashes registered (3 required)
+        all three live keys present (extra entries are harmless)
+  PASS  serverClientId matches a web OAuth client in google-services.json
+        737631418905-koc163grfi8… from lib/core/auth/auth_service.dart
+
+  PASS  12 64-bit libraries in app-release.aab
+        every LOAD segment is aligned to 16 KB
+
+  PASS  Play character limits
+        app name 29/30; short description 78/80; full description (English) 2232/4000; full description (Bahasa Indonesia) 2382/4000; 1.1.1 en-US 324/500; 1.1.1 id-ID 339/500
+
+------------------------------------------------------------------------------
+All 5 checks passed — safe to tag.
+```
+
+Two things this proved that the dry run is *for*: the AAB really is built and downloaded before the
+job runs (`12 64-bit libraries in app-release.aab` — the release bundle, not the debug APK), and the
+tag comparison is computed against `v0.14.4` (57), which is the previous release.
+
+**The tag-only half, locally.** The dry run reports the version checks as INFO, so it never exercises
+the `git tag -d` step that a real tag build runs. That was simulated on the same commit with a
+throwaway local tag:
+
+```sh
+git tag -a v1.1.1 -m "local simulation, never pushed"
+python3 tools/preflight.py        # tag present: the two checks FAIL, as designed
+#   FAIL  versionCode 58 (from 1.1.1+58)
+#         last release tag v1.1.1 carries versionCode 58 — bump the build number
+#   FAIL  tag v1.1.1 already exists
+#         re-tagging an existing version makes the release page ambiguous; cut a new version instead
+git tag -d v1.1.1                 # what the workflow does on a tag build
+python3 tools/preflight.py        # PASS: versionCode 58, previous release v0.14.4 (57)
+```
+
+So both branches of the comparison are verified: with the tag visible the gate fails the way it would
+on a re-tag, and with it hidden it passes against the previous release. What remains unproven until
+the first real tag is only the workflow's own `case "$GITHUB_REF"` branch selection and the runner's
+`git fetch --tags --force` — neither involves a decision the local run makes differently.
+
+`v1.1.1` was **not** created on GitHub by this exercise; the tag list is unchanged.
+
+## Repo gates: claims and version (2026-12-04)
+
+Two scripts sit beside `preflight.py` and cover the two things that kept costing a release cycle:
+a promise in the store listing that the code no longer keeps, and a version that disagrees with
+itself across four files.
+
+### `tools/check_claims.py` — runs on every PR
+
+`tools/claims.json` registers each user-facing promise (spaced repetition, active recall, works
+offline, unlimited questions, ads-only) with the words that state it, the files that state it and the
+files that prove it. The gate fails when:
+
+- a claim has no `proven_by`, or a file it lists no longer exists (nobody owns the promise);
+- `store/PLAY_STORE_LISTING.md`, `store/RELEASE_NOTES.md` or `README.md` contains a watched phrase
+  from the `WATCH` list in the script that no registered claim covers (a sentence nobody maintains).
+
+It warns — without failing — when a registered claim is no longer stated anywhere, because deleting
+copy is not a bug but an orphaned registry entry still needs a decision. The `WATCH` list is
+intentional: adding a new promise phrase means adding a registry entry, not editing the gate.
+
+### `tools/bump_version.py` — run before a release PR
+
+```sh
+python3 tools/bump_version.py --patch           # dry run, prints a diff
+python3 tools/bump_version.py --minor --apply   # writes it
+```
+
+The version is written in four places and only `pubspec.yaml` is machine-readable, so the others
+drifted: `CLAUDE.md` was still claiming `v0.14.1+54` when this tool was added. `--apply` updates
+`pubspec.yaml`, inserts the new `## [X.Y.Z] — date` heading under `[Unreleased]` in `CHANGELOG.md`,
+and rewrites the `vX.Y.Z+N` token in `AGENTS.md` and `CLAUDE.md`. It refuses a build number that does
+not rise (Play rejects it and preflight fails on it), and it prints every prose mention of the old
+version in `docs/` and `store/` without touching them — those sentences are history.
+
+After a bump, `python3 tools/preflight.py --dry-run` still has to pass: the versionCode comparison is
+what ties the tool to the tag.
+
+### `tools/device_reset.sh` — device hygiene
+
+`adb shell am force-stop com.inkpebble.randomrecall` on every attached device (or one, by serial),
+verified with `pidof`. This is the last command of any task that installed, launched or poked at a
+device: a phone left with the app in the foreground keeps screen, sensors and ads alive and heats up
+overnight.
+
 ## Current Workflow Branches
 
 ```
@@ -309,6 +413,22 @@ Two hard rules that shape all of it:
    The `app-release.apk` on a Release exists for testers, not for Play.
 2. **Every upload needs a higher `versionCode`.** Uploading `0.14.2+55` twice is rejected even
    when the bytes are identical. Bump `version` in `pubspec.yaml` for every upload.
+
+### Test track first — the rule (2026-12-05)
+
+The upload order is fixed, for every release:
+
+1. Merge the release PR into `main` and tag that commit (the build must be made *from* `main`, so
+   there is no moment where the store file and the branch disagree).
+2. Build the AAB from the tag, or take the one CI attached to the GitHub Release.
+3. Upload it to the **Internal testing** track, not production.
+4. Install that exact build from Play on a device and check it once: it installs, it opens, sign-in
+   works, and one reminder fires.
+5. Promote the same release to production.
+
+Nothing reaches production having been tried for the first time in production. Internal testing also
+keeps a bad build cheap to withdraw — it has its own tester list and never shows in the public
+listing.
 
 ### Preflight before tagging (2026-12-01)
 

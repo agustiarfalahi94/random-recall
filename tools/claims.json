@@ -1,0 +1,63 @@
+{
+  "claims": [
+    {
+      "id": "spaced-repetition",
+      "promise": "Questions come back over days, spaced out, instead of all at once.",
+      "keywords": ["spaced repetition", "spaced reminders", "spaced practice", "pengingat berjeda", "repetisi berjeda"],
+      "stated_in": ["store/PLAY_STORE_LISTING.md"],
+      "proven_by": [
+        "lib/core/notifications/review_schedule.dart",
+        "lib/core/notifications/notification_scheduler.dart",
+        "lib/core/notifications/draw_weighting.dart",
+        "test/core/notifications/review_schedule_test.dart",
+        "test/core/notifications/notification_scheduler_determinism_test.dart",
+        "test/core/notifications/draw_weighting_test.dart"
+      ],
+      "note": "Every card carries a review interval: a run of correct answers picks a step on the 1/3/7/16/35/75-day ladder and the scheduler draws due cards before cards that are not due yet, topping the day up to the user's count. The interval is derived from score_records, not stored on the question, so there is no schema or sync field and undo/restore reproduce it. Every rung is capped at one pass through the collection (reviewIntervalCap), so a card cannot be scheduled past its turn. docs/SESSION_NOTES.md §35 records the cap and §33 the ladder; §26 is the tilt it replaced."
+    },
+    {
+      "id": "active-recall",
+      "promise": "The answer is hidden until you have tried to remember it, then you grade yourself.",
+      "keywords": ["active recall", "recall drills", "menjawab dari ingatan"],
+      "stated_in": ["store/PLAY_STORE_LISTING.md"],
+      "proven_by": [
+        "lib/screens/question/question_screen.dart",
+        "lib/screens/question/notification_question_screen.dart"
+      ],
+      "note": "The reveal-then-grade flow and the right/wrong record it produces."
+    },
+    {
+      "id": "offline-first",
+      "promise": "The app works with no connection; questions live on the device until you choose to sync.",
+      "keywords": ["works offline", "bisa dipakai offline", "stay on the device"],
+      "stated_in": ["store/PLAY_STORE_LISTING.md"],
+      "proven_by": [
+        "lib/core/database/database_helper.dart",
+        "lib/providers/app_provider.dart"
+      ],
+      "note": "sqflite is the source of truth for the question list; the account and sync are optional."
+    },
+    {
+      "id": "unlimited-questions",
+      "promise": "No cap on questions, categories or practice.",
+      "keywords": ["unlimited", "tanpa batas"],
+      "stated_in": ["store/PLAY_STORE_LISTING.md"],
+      "proven_by": [
+        "lib/core/database/database_helper.dart",
+        "AGENTS.md"
+      ],
+      "note": "Proven by absence: no limit check exists in the question or category paths, and the premium tier (the only place a cap ever lived) was removed. If a cap is ever added, this claim must be edited before the next upload."
+    },
+    {
+      "id": "ads-only-model",
+      "promise": "One full version, supported by ads; no subscription and no in-app purchases.",
+      "keywords": ["no subscription", "no in-app purchases", "supported by ads", "tanpa langganan", "didukung iklan"],
+      "stated_in": ["store/PLAY_STORE_LISTING.md"],
+      "proven_by": [
+        "lib/core/ads/ad_service.dart",
+        "pubspec.yaml"
+      ],
+      "note": "AdMob is the only monetisation; no billing or IAP dependency is present in pubspec.yaml."
+    }
+  ]
+}

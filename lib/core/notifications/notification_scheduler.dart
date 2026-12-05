@@ -1,6 +1,9 @@
 import 'dart:math';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../models/question_practice.dart';
+import 'draw_weighting.dart';
+import 'review_schedule.dart';
 import 'schedule_mode.dart';
 
 /// A single computed notification slot: when to fire and which question to show.
@@ -34,9 +37,21 @@ class NotificationScheduler {
   ///   2. Slots are evenly spaced within [startHour, endHour) with small jitter.
   ///   3. No question repeats within the same day.
   ///   4. Questions unused this week are preferred over week-repeats.
-  ///   5. Slots whose time has already passed [now] are excluded.
+  ///   5. A card whose review interval has elapsed is drawn before a card that
+  ///      is not due yet (see `review_schedule.dart`). The user's window and
+  ///      daily count are unchanged: when there are fewer due cards than slots,
+  ///      the rest of the day is topped up from the cards that are not due.
+  ///      Intervals are capped at one pass through the collection
+  ///      ([reviewIntervalCap]), so a card is never held out past its turn.
+  ///   6. Slots whose time has already passed [now] are excluded.
+  ///   7. Inside whichever pool rules 4–5 land on, cards answered correctly
+  ///      recently are less likely to be picked than cards answered wrong or
+  ///      never answered — see `draw_weighting.dart`.
   ///
-  /// [random] can be injected for deterministic unit tests.
+  /// [practiceHistory] is optional. An empty map means "every card is due and
+  /// equally weighted", which reproduces the old uniform draw exactly, so a
+  /// brand-new user's schedule is unchanged. [random] can be injected for
+  /// deterministic tests.
   static List<ScheduledSlot> computeSlots({
     required bool randomAnytime,
     required int startHour,
@@ -45,6 +60,7 @@ class NotificationScheduler {
     required Set<int> activeDays,
     required tz.TZDateTime now,
     required List<int> questionIds,
+    Map<int, QuestionPractice> practiceHistory = const {},
     Random? random,
   }) {
     if (questionIds.isEmpty || frequency <= 0) return [];
@@ -61,6 +77,13 @@ class NotificationScheduler {
     // Allow frequency to exceed question count by repeating questions if necessary.
     final dailyFrequency = frequency;
 
+    // No card may be held out longer than one full pass through the collection:
+    // past that point it is not scheduled, it is skipped and backfilled.
+    final maxIntervalDays = reviewIntervalCap(
+      cardCount: questionIds.length,
+      dailyCount: dailyFrequency,
+    );
+
     // Walk the calendar, not the clock. `now.add(Duration(days: n))` adds real
     // time, so across a DST change it lands on the wrong local date: +24 h from
     // 23:30 on the day before spring-forward is 00:30 on the day after the
@@ -76,12 +99,30 @@ class NotificationScheduler {
 
       if (!activeDays.contains(weekday)) continue;
 
+      // Due dates move during the week: a card answered today on a one-day step
+      // is due tomorrow, and tomorrow's slots have to see that. Judging every
+      // day's draw against `now` froze the due pool at build time, so a card that
+      // came due mid-week was "not due" on the very day it should lead — and the
+      // recency weight then ranked it *below* the cards it had just overtaken.
+      // Anchoring each day to the day being filled (never earlier than `now`) is
+      // the safe direction: a card can be counted due up to one window early,
+      // never late.
+      final drawNow = targetDate.isAfter(now) ? targetDate : now;
+
       // Pick distinct questions for this day
       final dayUsedIds = <int>{};
       final dayQuestionIds = <int>[];
 
       for (int slot = 0; slot < dailyFrequency; slot++) {
-        final picked = _pickQuestion(questionIds, weekUsedIds, dayUsedIds, rng);
+        final picked = _pickQuestion(
+          questionIds,
+          weekUsedIds,
+          dayUsedIds,
+          rng,
+          practiceHistory,
+          drawNow,
+          maxIntervalDays,
+        );
         if (picked != null) {
           dayQuestionIds.add(picked);
           dayUsedIds.add(picked);
@@ -176,19 +217,44 @@ class NotificationScheduler {
     Set<int> weekUsed,
     Set<int> dayUsed,
     Random rng,
+    Map<int, QuestionPractice> practice,
+    DateTime now,
+    int maxIntervalDays,
   ) {
-    // Prefer: not used this week AND not used today
-    final preferred = all
-        .where((id) => !weekUsed.contains(id) && !dayUsed.contains(id))
-        .toList();
-    if (preferred.isNotEmpty) return preferred[rng.nextInt(preferred.length)];
+    int? drawFrom(Iterable<int> pool) => pickWeighted(
+      candidates: pool.toList(),
+      practice: practice,
+      rng: rng,
+      now: now,
+    );
 
-    // Fallback: not used today (allow week repeat)
-    final dayFresh = all.where((id) => !dayUsed.contains(id)).toList();
-    if (dayFresh.isNotEmpty) return dayFresh[rng.nextInt(dayFresh.length)];
+    // The cards whose interval has elapsed come first — that is what makes the
+    // schedule per-card instead of a plain rotation. Inside the due group the
+    // week/day rules still apply, so a due card is never shown twice in one day.
+    final due = all.where(
+      (id) => isReviewDue(practice[id], now, maxDays: maxIntervalDays),
+    );
+
+    for (final pool in [
+      due.where((id) => !weekUsed.contains(id) && !dayUsed.contains(id)),
+      due.where((id) => !dayUsed.contains(id)),
+    ]) {
+      final candidates = pool.toList();
+      if (candidates.isNotEmpty) return drawFrom(candidates);
+    }
+
+    // Not enough due cards to fill the slot: top up from everything else, so the
+    // user's chosen frequency and window are never shortened by the schedule.
+    for (final pool in [
+      all.where((id) => !weekUsed.contains(id) && !dayUsed.contains(id)),
+      all.where((id) => !dayUsed.contains(id)),
+    ]) {
+      final candidates = pool.toList();
+      if (candidates.isNotEmpty) return drawFrom(candidates);
+    }
 
     // Final Fallback: Pool exhausted for today. Return any question from the
     // total pool to satisfy the requested frequency.
-    return all[rng.nextInt(all.length)];
+    return drawFrom(all) ?? all[rng.nextInt(all.length)];
   }
 }

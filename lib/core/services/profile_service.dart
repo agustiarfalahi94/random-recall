@@ -128,34 +128,6 @@ class ProfileService {
     }
   }
 
-  /// Re-authenticates with a fresh OTP then deletes the account.
-  /// [verificationId] and [smsCode] come from a fresh verifyPhoneNumber call
-  /// triggered from the UI just before calling this method.
-  Future<void> deleteAccountPhoneAuth({
-    required String verificationId,
-    required String smsCode,
-  }) async {
-    try {
-      final user = _auth.currentUser;
-      if (user == null) throw Exception('User not authenticated');
-
-      final credential = PhoneAuthProvider.credential(
-        verificationId: verificationId,
-        smsCode: smsCode,
-      );
-      await user.reauthenticateWithCredential(credential);
-
-      // Delete Firestore data
-      await _deleteUserData(user.uid);
-
-      // Delete auth account
-      await user.delete();
-    } catch (e) {
-      debugPrint('ProfileService: Delete account (phone) failed: $e');
-      rethrow;
-    }
-  }
-
   /// Helper: Delete all user data from Firestore and local storage.
   /// Firestore does not cascade-delete subcollections when a parent document
   /// is deleted, so each subcollection must be explicitly cleared first.

@@ -105,7 +105,7 @@ and verify everything on the code side and walk the user through the console ste
 
 ### A. Agent-side (code/CI — do these when asked to "prepare release")
 
-1. **Run the full validation**: `flutter analyze` (0 issues), `dart format --set-exit-if-changed lib/ test/`, `flutter test` (133/133).
+1. **Run the full validation**: `flutter analyze` (0 issues), `dart format --set-exit-if-changed lib/ test/`, `flutter test` (165/165).
 2. **Bump version** in `pubspec.yaml` (e.g. `0.13.19+50`) + add a `CHANGELOG.md` entry for it.
 3. **Build the release AAB locally** and verify it compiles + is obfuscated:
    ```bash
@@ -589,6 +589,7 @@ blocks were rewritten to be user-facing and keyword-aware; the paste-ready messa
 three text blocks plus the "Manage store presence" ask — is `store/TAMA-MESSAGE-0.14.4.md`, generated
 from `store/PLAY_STORE_LISTING.md` and `store/RELEASE_NOTES.md`.
 
+HEAD
 ## 19. The pre-tag gate and sign-in telemetry (2026-12-01)
 
 Two things that protect the *next* release, both from failures that shipped silently.
@@ -1027,3 +1028,429 @@ No `lib/` or `test/` file touched in §25's docs work; only `pubspec.yaml` moved
    window re-anchors — a guarantee, not a fixed bug. Sign-in changed from "sturdier" to "clearer",
    because the change is failure *reporting*, not reliability. Blocks are now 324 (en) / 339 (id)
    characters; every literal that quoted 306 / 353 was regenerated from the block itself.
+
+## 26. The reminder draw leans toward what you got wrong (2026-12-04)
+
+Until now the draw was uniform: `_pickQuestion` preferred questions not used this week, then not
+used today, then anything, and inside each of those pools it called `rng.nextInt(pool.length)`.
+A card answered correctly five minutes ago competed on identical terms with one just missed — the
+only protection was the weekly no-repeat, which is oblivious to how the answer went.
+
+**Why it is not (yet) spaced repetition.** `questions` has no per-card schedule state — no interval,
+no due date, no ease — so nothing makes a card return *later* because it was recalled well. What
+shipped here is a tilt, not a schedule: it decides who wins inside the pool the existing rules
+already built. That distinction is the open decision in the spaced-repetition discussion (make it a
+real due-date scheduler vs. keep the tilt and defend the claim vs. drop the claim), and this change
+is deliberately written to be either the final answer or the fill rule under a real scheduler.
+
+> **Superseded by §33 (2026-12-05).** A real due-date schedule now sits on top of this tilt:
+> `review_schedule.dart` derives a per-card interval from the streak in `score_records` and the
+> scheduler draws due cards first. Everything below still describes how the card is chosen *inside*
+> a due pool; it is no longer the whole rule.
+
+**The rule** (`lib/core/notifications/draw_weighting.dart`, pure):
+
+| History | Weight |
+|---|---|
+| Never answered | 3.0 |
+| Answered **wrong** last | 3.0 |
+| Correct, < 1 day ago | 0.5 |
+| Correct, < 3 days | 1.0 |
+| Correct, < 7 days | 1.5 |
+| Correct, < 21 days | 2.0 |
+| Correct, older | 2.5 |
+| …and ≥ 5 answers at ≥ 80% correct | × 0.7 |
+
+**The compatibility trick.** `pickWeighted` checks whether every candidate carries the same weight
+and, if so, calls `rng.nextInt(n)` — one draw, the exact call the old code made. So a brand-new user
+(or an all-equal pool) produces a bit-identical schedule for the same seed; the test
+`no history of any kind produces the same schedule as before` builds both an empty map and an
+all-answered-correctly map and requires identical question sequences.
+
+**Where the history comes from.** `DatabaseHelper.getQuestionPractice()` — two queries per
+reschedule, not per slot: one `GROUP BY question_id` aggregate for last answer time and the
+tally, and the newest 200 `score_records` rows to learn *whether the last answer was correct*
+(the first row seen for a question is its latest, so no window functions and no SQLite version
+dependency). A question whose last answer predates those 200 rows arrives without
+`lastWasCorrect`, which only makes the draw more cautious. No schema change, no sync change —
+`score_records` already held this.
+
+**Tests (12, `test/core/notifications/draw_weighting_test.dart`)**: the weight table above, the
+strong-record damping (and that a *bad* record is not damped), the one-`nextInt` equivalence
+across five seeds, a wrong-now card beating a right-now card ~6:1 over 500 draws, an unknown id in
+the history map being ignored, the identical-schedule guarantee, a wrong card recurring on
+repeat days, and no card twice in one day. Whole suite 145/145 after this change (133 + 12).
+
+**First draft failed and taught the assertion.** The wrong-vs-right test originally compared a
+9-day-old correct answer (weight 2.0) against a wrong one (3.0) and demanded a 2× margin; 500
+draws gave 294:206, which is the correct 3:2 and a wrong test. The fixture is now "answered right
+two hours ago" so the expected ratio really is 6:1.
+
+## 27. Ad funnel instrumentation (2026-12-04)
+
+Ads are the only revenue and the app had no view of its own ad pipeline: AdMob reports impressions and
+eCPM after the fact, but it cannot say whether *we* asked, whether the SDK answered, or why not.
+Every question about a bad revenue week ("is it consent?", "is it no-fill?", "is DNS filtering?") had
+to be guessed at.
+
+**One event, four stages** (`lib/core/ads/ad_telemetry.dart` holds the vocabulary):
+
+| stage | meaning |
+|---|---|
+| `requested` | we handed a request to the SDK |
+| `filled` | the SDK returned an ad (`latency_ms` = request → fill) |
+| `shown` | banner impression / interstitial actually displayed |
+| `failed` | asked and refused, `reason` = `no_fill` \| `network` \| `internal` \| `invalid_request` \| `show_failed` \| `other` |
+| `blocked` | we never asked: `no_consent` (banner + interstitial at init), `no_ad_unit` (interstitial placeholder) |
+
+One event name with a `stage` parameter, not five event names: the console reports on `ad_funnel`
+filtered by stage, and a new stage never needs a new registration. `reason` is always one of the
+labels above — never `error.message`, which is high-cardinality and can carry a request id — and
+`adFailureReason` maps the four Google Mobile Ads codes, with everything else collapsing to `other`
+so one unknown code cannot turn a report into hundreds of rows.
+
+**Where the calls are** (`lib/core/ads/ad_service.dart`): banner `requested` before `load()`,
+`filled` / `failed` in the banner listener (fill latency measured from `_bannerRequestedAt`), `shown`
+in `onAdImpression`; interstitial `requested` before `load()`, `filled` / `failed` in
+`InterstitialAdLoadCallback`, `shown` in `onAdShownFullScreenContent`, `failed` with `show_failed`
+in `onAdFailedToShowFullScreenContent`. The `no_ad_unit` case is logged once per process: it is a
+permanent property of this build, not something an answer should spam.
+
+**Reading it.** `requested` flat while `filled` drops → inventory/geo. `blocked/no_consent` high →
+the UMP message or the consent gate is wrong. `failed/network` high with `no_fill` low → the device
+is filtering ad domains. `filled` high but `shown` low → we are loading ads we never place, i.e. the
+banner is being unmounted by the excluded screens.
+
+Tests: 4 in `test/core/ads/ad_telemetry_test.dart` (the code → label map, unknown codes → `other`,
+no label may carry a digit, the stage/placement names). Suite 149/149 after this change (145 + 4).
+
+## 28. Three repo tools: claims, version, device reset (2026-12-04)
+
+Scripts, not app code: `lib/` and `test/` are untouched in this step and the suite stays at 149/149.
+All three exist because the same class of mistake has already cost a release cycle.
+
+### `tools/check_claims.py` + `tools/claims.json`
+
+The 1.1.1 docs pass had to rewrite three sentences in `store/RELEASE_NOTES.md` that described fixes
+the changelog did not contain. That is the failure mode this gate addresses: a promise a user reads
+with nothing in the repository responsible for keeping it true. `claims.json` registers five claims
+(spaced repetition, active recall, works offline, unlimited questions, ads-only), each with the words
+that state it, the files that state it and the files that prove it.
+
+Failures: no `proven_by`; a listed file missing; a `WATCH` phrase present in
+`store/PLAY_STORE_LISTING.md`, `store/RELEASE_NOTES.md` or `README.md` with no claim covering it.
+Warning only: a claim no copy states any more (removing copy is a decision, not a bug).
+
+The spaced-repetition entry carries the honest note instead of a comfortable one: the app spaces
+reminders over days and now tilts toward weak cards, but stores no per-card interval, so the entry
+points at §26 and says so. If the claim is ever challenged, that note is the answer, and if it is
+ever made into a real due-date scheduler, the entry's `proven_by` list is where the new code lands.
+
+### `tools/bump_version.py`
+
+Four places carry the version and only `pubspec.yaml` is machine-readable, so the other three drifted
+silently — the tool's first dry run found `CLAUDE.md` still claiming `v0.14.1+54` while the app was
+`1.1.1+58`. `--apply` rewrites `pubspec.yaml`, inserts `## [X.Y.Z] — date` under `[Unreleased]` in
+`CHANGELOG.md`, and replaces the `vX.Y.Z+N` token in `AGENTS.md` / `CLAUDE.md`. Dry run by default,
+refuses a build number that does not rise, and prints (never edits) prose mentions in `docs/` and
+`store/` — `SESSION_NOTES` and the release notes describe what happened and must stay as written.
+
+### `tools/device_reset.sh`
+
+The app-stop rule in `AGENTS.md` was a command to remember. The script force-stops on every attached
+device (or one, by serial) and proves it with `pidof`, so "I forgot" is no longer a failure mode.
+
+`CI_CD_SETUP.md` documents the claims gate as a CI step (it now runs in the analyze job beside the
+ARB parity check) and the bump flow; `README.md` lists all four tools next to `preflight.py`.
+
+## 29. Data safety re-declared, restore verification still open (2026-12-04)
+
+### The declaration was describing a different app
+
+`store/PLAY_STORE_LISTING.md` carried a "Data safety (draft)" table with four rows: email, study
+progress, crash logs, advertising ID. The app has collected a **phone number** since phone sign-in
+landed, and now also emits usage events (`ad_funnel`, the reminder trio, `sign_in_failed`), a
+non-fatal crash record per failed sign-in, and a coarse device-vendor label. A Data safety form is a
+statement of fact, not an aspiration, and a mismatch is a policy risk.
+
+The table is now nine rows, each naming the file that sends the data: email, **phone number**,
+display name, study progress (local always, uploaded only when signed in), usage events, crash and
+performance data, advertising ID (shared with AdMob), Firebase app-instance/installation ID, and the
+vendor family from `Build.MANUFACTURER` — the last one spelled out as *not* a unique identifier,
+because it is a label read off the device, not an ID we mint. The four Play declarations
+(encrypted in transit, in-app deletion, nothing sold, nothing else collected) are listed underneath,
+and the section says what to do next time an event or SDK is added: re-check this table before the
+upload. `tools/claims.json` covers the store's *promises*; it cannot cover this form.
+
+Full description character counts were re-read afterwards (2232 / 2382, `preflight --dry-run`
+5/5 PASS) because the edited file is the same one preflight measures.
+
+### Restore-into-a-fresh-install: NOT verified
+
+No device was attached to this machine (`adb devices` empty), so this step was not run and nothing in
+this section should be read as a result. The procedure, for when a phone is connected:
+
+1. On the old install: sign in, confirm questions/categories/scores exist, and let a sync finish
+   (Profile → Sync, or any edit that flips the sync state to up to date).
+2. `adb uninstall com.inkpebble.randomrecall` — not "clear data": a fresh install has to prove the
+   *account* path, and clearing data leaves the same install behind.
+3. `flutter install --release` (or install the built APK), sign in with the same account, and wait for
+   the restore to finish.
+4. Check, in this order: question count matches; categories match (including custom icons); scores
+   and streak are present; an answer offline while signed in still syncs afterwards; and that a
+   second sign-in on the same device does not duplicate rows.
+5. `tools/device_reset.sh` when finished.
+
+What is already covered without a device: the restore path has unit coverage (tombstone-aware
+pagination, orphaned-score drop, the `dataFound` fix for categories-only users) in
+`test/core/sync/`. What only a real install can show is the Firebase round trip plus the Play-signing
+certificate — and that last one is the failure mode of 0.14.4 (see §18).
+
+## 30. Release Preflight ran for the first time (2026-12-04)
+
+§23a built the dry-run path but never used it, so the gate that decides whether a tag becomes a
+release had produced exactly zero output. It has now run both ways.
+
+**CI, via the label.** PR #66 got the `preflight-dry-run` label (adding a label fires the workflow only
+because `pull_request.types` includes `labeled`), run
+[47297616651](https://github.com/agustiarfalahi94/random-recall/actions/runs/47297616651): analyze,
+tests, build and preflight all green, release job skipped as it should be on a non-tag. The step printed
+`Random Recall — release preflight (… · version 1.1.1+58 · dry run)`, then `PASS versionCode 58 …
+last release tag v0.14.4 carries versionCode 57`, certificates `4 registered (3 required)`,
+`12 64-bit libraries in app-release.aab` all 16 KB aligned, and store copy
+`2232/4000` + `2382/4000` with the 1.1.1 notes at `324/500` + `339/500`. Verbatim output is in
+`CI_CD_SETUP.md` → "First real run of both paths".
+
+**Tag mode, locally, without pushing a tag.** The dry run reports the two version checks as INFO, so
+it cannot show whether the `git tag -d` hiding step works. A throwaway local tag `v1.1.1` proved
+both branches on the same commit: with the tag present preflight fails with
+`last release tag v1.1.1 carries versionCode 58 — bump the build number` and
+`tag v1.1.1 already exists`; after `git tag -d v1.1.1` (what the workflow does) it passes against
+`v0.14.4 (57)`. The tag was deleted and never pushed — the tag list is unchanged.
+
+Still untested until a real tag: the workflow's `case "$GITHUB_REF"` branch selection and the
+runner's `git fetch --tags --force`. Neither changes what the script decides, which is why the local
+simulation is a fair substitute.
+
+## 31. Phone sign-in removed (2026-12-05)
+
+Firebase refuses SMS on a project with no Cloud Billing account (§26), so the phone path could only
+ever end at `BILLING_NOT_ENABLED`. The user chose removal over attaching billing, and asked for the
+profile phone section to go with it because it no longer had a purpose.
+
+**Deleted.** The login button and `_handlePhoneSignIn`, `PhoneAuthScreen` (329 lines),
+`AuthService.verifyPhoneNumber` / `signInWithPhone` / `linkPhoneNumber` / `changePhoneNumber`, the
+profile phone field with its link/change actions and the recovery-email nudge nested inside it, the
+phone branch of account deletion (`_reauthenticatePhone` and
+`ProfileService.deleteAccountPhoneAuth`), `OptionalEmailPromptScreen` (reachable only from the phone
+flow), and 34 message keys (plus their placeholder metadata) per locale. `phone_auth_error.dart` and its tests never existed on this branch:
+they lived only on #63, which was closed unmerged for the same reason.
+
+**Kept on purpose.** `AuthService.isVerified(hasPhone:)` and the `phone_number` field written by
+`_ensureUserDocument`. Both read a user object that may already carry a number; deleting them would be
+a data-shape change with no user-visible benefit, and the gate is what keeps an existing account from
+being bounced to `VerifyEmailScreen` on launch. `optionalEmailPasswordMismatch` was renamed
+`passwordsDoNotMatch` because its only remaining caller is the change-password dialog in Profile.
+
+**Counts.** Suite 145/145 (was 149/149 on `develop`; the four that went were the phone-gate table),
+`flutter analyze` clean, ARB parity 440 x 2, `tools/check_arb_parity.py` and `tools/check_claims.py`
+green. Docs moved with the code: Data safety lost its phone number row, both privacy pages lost the
+"or with a phone number" sentences in EN and ID, and the delete-account page no longer offers an SMS
+re-authentication.
+
+**Not verified, and it blocks the upload.** Whether any real account signed in with a phone provider.
+That is a Firebase Authentication console check, not something the repo can answer, and such an
+account cannot sign in at all after this change.
+
+## 36. 1.2.1: the cap folded in, and a pre-ship code review of the whole release (2026-12-05)
+
+1.2.0 was packaged and waiting as PR #71 (packaging note §34, on `release/v1.2.0`) when the interval
+cap (§35) passed its own tests. Shipping them as two uploads meant two Play releases for content built
+from the same `develop`, so 1.2.0 was dropped and the whole thing ships as **1.2.1+59**:
+`release/1.2.1` cut from `develop`, `feat/interval-cap` merged in, one CHANGELOG section containing
+both. The versionCode is 59 because `1.2.0+59` was never uploaded — it existed as a local and CI build
+only — so 59 is still above the 58 on Play. `release/v1.2.0` is abandoned; the one thing it carried
+that `develop` lacked was the preflight artifact fix, copied over by hand.
+
+**Code review of everything that ships.** One behavioural defect, one silent failure, two stale
+comments:
+
+- *Due dates were frozen at build time.* `computeSlots` built the whole week from one `now`, so the due
+group described the moment of scheduling. A card answered today on a one-day step is due tomorrow,
+yet on tomorrow's slots it was still "not due": it fell into the top-up pool carrying the lowest
+recency weight there is (0.5, answered just now) and lost to cards it had already overtaken. The cap
+(§35) made this worse, not better, because short intervals mean most cards come due *inside* the
+window. Each day's draw now anchors on the day it is filling (`max(now, day)`), so the due group grows
+through the week. A card can be counted due up to one window early, never late. New test: "a card that
+comes due during the week leads its own day".
+- *The reliability screen's Fix buttons could fail silently.* Both system-settings buttons swallowed
+the exception, so on a ROM that renamed the intent the row stayed red with no explanation — on the one
+screen a user opens because something is already broken. They now show the same
+`reminderHealthOpenSettingsFailed` snackbar the autostart fallback uses.
+- `draw_weighting.dart` still claimed it was "not a due-date schedule" and that the app stores no
+interval; `getQuestionPractice`'s doc block still described the two-query design it replaced. Both
+comments corrected.
+
+**Looked at, deliberately not changed.** (a) `answered_at` is a TEXT ISO-8601 string and the streak
+query orders by it as text: correct while every row is written by `ScoreRecord.toMap` in one zone, and
+a restore replays exactly those strings, so a mixed-format row cannot appear today. (b) `weekUsedIds`
+means "used this week", which the due-first pool narrows further; that is the 1.1.1 draw policy, and
+re-working it is a design change, not a bug fix.
+
+**Checks.** `flutter analyze` clean, `dart format` 0 changed, `flutter test` **173/173** (172 before the
+review, plus the mid-week due test), ARB parity 484×2, `check_claims.py` OK, `flutter build appbundle
+--release`, `tools/preflight.py` all five checks (versionCode 59 > 58, certificates, 16 KB alignment on
+the AAB, Play limits).
+
+**Not verified on a device.** All of the above is unit-tested arithmetic plus one build: no reminder was
+allowed to fire on the XTab, and the reliability screen's fallback branch is still unexercised. That is
+exactly what the Internal testing track step in `AGENTS.md` is for.
+
+## 35. The interval cap: no card outlives one pass through the deck (2026-12-05)
+
+The simulation that measured §33 found the ladder working only in a band. With 1–5 cards almost
+every reminder was a top-up; with 50 cards at 3 a day every due card arrived late. The cause was
+simple and embarrassing: the ladder is a function of the streak, and the streak says nothing about
+how many cards the user owns. A mastered card in a 50-card deck got a 75-day step while one pass
+through that deck takes 16 days, so the card was not due on any of its four passes and every slot of
+those passes was filled from the top-up tier. The schedule was present in the code and absent from
+the behaviour.
+
+**The fix.** `reviewIntervalCap(cardCount:, dailyCount:)` returns `cardCount ~/ dailyCount`, clamped
+to 1…75, and every rung is `min(rung, cap)`. Floored, not rounded, because the goal is "due by its
+turn", and a cap rounded up (17 for 50÷3) would be one day longer than the pass, which is exactly the
+late-week bug in miniature. 50 cards at 3 a day → 16, 10 at 3 → 3, 5 at 3 → 1, 1 at 3 → 1. A daily
+count of 0 or less cannot happen (`computeSlots` returns early), but it returns the raw ladder rather
+than dividing by zero.
+
+**Deliberately not folded in: active days.** A user who asks for reminders Mon/Wed/Fri has a true
+cycle of `cardCount × 7 ÷ (3 × dailyCount)` days, longer than the cap. Folding that in would raise
+the cap, and raising it is the failure direction — every error here should make a card due sooner,
+never later, because a card that is due too early is still in the pool while a card that is due too
+late is skipped.
+
+**Where it sits.** `reviewIntervalDays`, `reviewDueAt` and `isReviewDue` grew an optional `maxDays`;
+null keeps the raw ladder, so every existing ladder test is unchanged and the cap is tested on its
+own. `computeSlots` computes it once from `questionIds.length` and `frequency` and passes it into
+`_pickQuestion`. No schema, no sync, no settings — the cap is derived from numbers the scheduler
+already has.
+
+**Tests.** Two new groups (5 cap tests, 1 capped-deck due test) and three scheduler fixtures re-based,
+because in a small collection almost everything is now due and the old fixtures no longer described
+a not-due card: two cards at one a day caps at two days, six cards at two a day at three days, nine
+cards at two at four days. Two of them also had to move from "three days ago" to "four days ago"
+because the scheduler's `now` in that group is 07:00 while the file's shared `now` is 09:00 — a
+three-day-old card was not yet due at 07:00. `flutter test test/core/notifications/` → 63/63.
+
+**Not covered.** The 1.2.0 packaging note written for `release/v1.2.0` never lands: that release was
+folded into 1.2.1 instead (§36), so this section sits below the note that superseded it and §34 stays
+unused.
+
+## 33. SRS-lite: a due date per card, derived not stored (2026-12-05)
+
+The 1.1.x reminder draw (§26) decided *who wins* inside a pool, but nothing made a card return
+later because it was recalled well — every card was in the draw every week regardless. The store
+copy has said "spaced repetition" since the listing was written. This closes that gap with the
+smallest change that makes the sentence true, and deliberately not with SM-2.
+
+**The decision (option A).** Ladder 1 → 3 → 7 → 16 → 35 → 75 days by *consecutive* correct
+answers; a wrong answer → 1 day; never answered → due now. No per-card ease factor, no grade
+scale, no stored interval. The user's window and daily count are untouched: those are the user's,
+not the scheduler's.
+
+**Where the interval lives.** Not in a column. `reviewIntervalDays(streak)` adds a step to
+`score_records`' newest `answered_at` for that card, and `isReviewDue` compares it with now. That
+choice removes four pieces of work at once:
+
+- no schema bump (`_dbVersion` stays **5**) and no migration;
+- no Firestore field, so `sync_service` pushes and restores the same documents as before — and
+  since restore already replays the **full** score history, a new phone produces the same due
+  dates with zero defaulting code;
+- undo works for free: `_undoGrade` deletes the newest `score_records` row, which is exactly the
+  row the streak was counted from;
+- two devices cannot disagree about a schedule neither of them stores.
+
+**What migrates: nothing.** A user who updates opens the app with their existing answer history,
+which is already the schedule: a card answered right six times in a row becomes due in 75 days, a
+card they never touched is due in the first slot. The 8-day look-ahead is rebuilt on the next
+reschedule, as it already was.
+
+**Files.**
+
+- `lib/core/notifications/review_schedule.dart` (new, pure): `kReviewIntervalDays`,
+  `reviewIntervalDays`, `reviewDueAt`, `isReviewDue`.
+- `lib/models/question_practice.dart`: `consecutiveCorrect` (default 0 = wrong-or-unknown).
+- `lib/core/database/database_helper.dart`: `getQuestionPractice()` is now **one** ordered pass
+  (`orderBy: 'question_id ASC, answered_at DESC, id DESC'`) instead of a `GROUP BY` plus a
+  newest-200 window. The first row of a group is the latest answer; the leading run of correct
+  rows is the streak. The `recentAnswers` window is gone: the old design silently lost
+  `lastWasCorrect` for any question whose last answer was older than the 200 newest rows, and a
+  streak cannot be truncated that way.
+- `lib/core/notifications/notification_scheduler.dart`: `_pickQuestion` draws due & unused-this-week
+  → due & unused-today → all & unused-this-week → all & unused-today → anything. The last three
+  tiers are the old behaviour, which is what keeps the daily count full when fewer cards are due
+  than slots.
+- `lib/core/notifications/draw_weighting.dart`: unchanged. It now decides *which* due card wins.
+
+**Compatibility was the constraint, and the old tests enforce it.** An empty history marks every
+card due, so tier 1 is exactly the pool the old code built, and `pickWeighted` still consumes one
+`nextInt` for an even pool — `no history of any kind produces the same schedule as before` and all
+16 determinism tests pass untouched. The weighting test that puts a wrong card ahead on repeat days
+still passes because every card there is *not* due (all answered within a day).
+
+**Gotcha found: a `group()` body runs at declaration time.** The first draft built
+`tz.TZDateTime(tz.local, ...)` as a group-level `final`; the whole file then failed to load with
+`Field '_local@…' has not been initialized`, because `setUpAll(tz_data.initializeTimeZones)` had
+not run yet. Build the zone-dependent instant inside the helper, as `draw_weighting_test.dart`
+already did.
+
+**Tests (11, `test/core/notifications/review_schedule_test.dart`)**: the ladder table and its
+clamping, never-answered due now, a wrong answer due the next day (not the same minute), a
+three-in-a-row card waiting exactly seven days, a wrong answer dropping a strong card back to one
+day, a due card beating an equally weighted not-due card for a whole week, the daily count being
+topped up when only one of three cards is due, the due card leading the day it appears on, and a
+full week still being scheduled when every card sits on a 75-day interval. Whole suite 156/156
+(145 on `develop` + 11).
+
+**Where the claim stands.** `tools/claims.json` `spaced-repetition` now lists
+`review_schedule.dart` and its test under `proven_by`, and the note describes a real due-date
+schedule instead of disclaiming one.
+## 32. Reminder reliability screen for HyperOS / ColorOS / Funtouch (2026-12-01)
+
+**Why.** Reminders stop arriving on vendor Android for three ordinary reasons, none of which shows an
+error: the user denied `POST_NOTIFICATIONS` (Android 13+), `SCHEDULE_EXACT_ALARM` is denied by
+default on Android 14+ so the app silently falls back to inexact delivery, or the vendor battery
+manager pauses the app (the whole reason §17's MIUI path existed). The app already handled all three
+in code, but the only place a user could learn about them was the onboarding sheet and the MIUI
+bottom sheet — nothing on the settings path, and nothing for OPPO/realme/OnePlus or vivo/iQOO.
+
+**What was added.** `lib/core/notifications/reminder_health.dart` probes the three live states and
+maps manufacturer/brand onto `OemFamily {hyperos, colorOs, funtouch, stock}`. `oemFamilyFor` is pure
+and takes both fields because the vendor name lands in `manufacturer` on one device and in `brand` on
+another (Redmi reports `brand: Redmi`, POCO `brand: POCO`, realme `brand: realme`). The screen is
+`lib/screens/settings/reminder_health_screen.dart`, reachable from the settings sheet, and it re-probes
+on `AppLifecycleState.resumed` because every fix takes the user out of the app.
+
+**Deep links are best-effort by design.** Autostart activities are renamed between OS versions and
+carried by different packages (`com.coloros.safecenter`, `com.oplus.safecenter`,
+`com.oneplus.security`). The screen tries each candidate for the detected family and falls back to
+`AppSettings.openAppSettings()`, which always exists. A failed deep link must never block the steps —
+the numbered instructions are the actual fix, the button is a shortcut.
+
+**Deliberate omissions.** No WorkManager keep-alive and no "reliability score" — this screen reports
+what the OS reports and nothing more. The probe fails *open* (platform-channel errors read as
+"allowed"), because a false alarm on this screen would send users to change settings for no reason.
+Reusing `MiuiBatteryDialog` was rejected: it is a two-step MIUI-only sheet with no state, and the new
+screen has to show live state plus two more vendors.
+
+**Tests.** `test/core/notifications/reminder_health_test.dart` pins the manufacturer/brand mapping
+(including empty and mixed-case builds) and the issue list order. The probes themselves need a
+device, so they are untested here. Suite 165/165 after this branch (156 on `develop`).
+
+**Rebased onto `develop` twice on 2026-12-05.** The branch had been written against 2026-12-01 and
+sat 29 commits behind, conflicting in three files; the second rebase, after the SRS-lite merge
+(§33), conflicted only here in `SESSION_NOTES.md` and was resolved by keeping both sections (§33
+above this one, newest first). The section above was renumbered from §19 to §32 on the first
+rebase (that number had since been taken by the pre-tag gate), its three CHANGELOG bullets were
+folded into the existing `### Added` list instead of opening a second one, and the settings tile was
+re-inserted above the Manage categories row because `develop` had changed the same block.

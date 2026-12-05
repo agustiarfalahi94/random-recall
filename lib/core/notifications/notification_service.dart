@@ -378,6 +378,14 @@ class NotificationService {
         .map((q) => q.id!)
         .toList();
 
+    // Practice history decides the draw: the cards whose review interval has
+    // elapsed go first, and inside each pool cards answered right recently are
+    // less likely than cards answered wrong or never answered. Read once per
+    // reschedule (one ordered pass over `score_records`, not one query per
+    // slot); an empty map — a brand-new user — marks every card due and
+    // reproduces the old uniform draw.
+    final practice = await DatabaseHelper.instance.getQuestionPractice();
+
     final slots = NotificationScheduler.computeSlots(
       randomAnytime: randomAnytime,
       startHour: startHour,
@@ -386,6 +394,7 @@ class NotificationService {
       activeDays: activeDays,
       now: tz.TZDateTime.now(tz.local),
       questionIds: questionIds,
+      practiceHistory: practice,
     );
     debugPrint(
       'NotificationService: Calculated ${slots.length} notification slots for the next 7 days.',
