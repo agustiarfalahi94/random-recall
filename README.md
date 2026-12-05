@@ -9,6 +9,9 @@ with English and Bahasa Indonesia localization.
 
 - Create and manage question categories.
 - Receive configurable daily recall notifications.
+- Diagnose late or missing reminders: one screen checks notification, exact-alarm
+  and battery-optimisation state, shows OEM-specific steps (HyperOS, ColorOS,
+  Funtouch) and sends a test reminder.
 - Answer questions from a focused notification flow.
 - Track streaks, challenges and progress.
 - Add an optional profile and sync data across devices.
@@ -138,7 +141,9 @@ GitHub" option, and only the Play Developer API can push a bundle. See
 - `lib/screens/` — user-facing flows and study sessions.
 - `lib/core/auth/` — authentication and account lifecycle.
 - `lib/core/sync/` — local/Firestore synchronization.
-- `lib/core/notifications/` — scheduled and interactive reminders.
+- `lib/core/notifications/` — scheduled and interactive reminders, plus
+  `reminder_health.dart` (the OEM/permission probe behind Settings → Reminder
+  reliability).
 - `lib/core/ads/` — AdMob banner/interstitial serving, frequency caps and the
   keyboard/excluded-screen rules.
 - `firestore.rules` — backend authorization boundary.

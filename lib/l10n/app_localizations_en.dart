@@ -1509,4 +1509,172 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get adPrivacyUnavailable =>
       'Ad privacy settings are not available right now.';
+
+  @override
+  String get reminderHealthMenuItem => 'Reminder reliability';
+
+  @override
+  String get reminderHealthMenuSubtitle =>
+      'Check whether your phone is blocking reminders';
+
+  @override
+  String get reminderHealthTitle => 'Reminder reliability';
+
+  @override
+  String get reminderHealthIntro =>
+      'Some phones block apps in the background to save battery, and reminders stop arriving without showing any error. Check the three settings below.';
+
+  @override
+  String get reminderHealthChecking => 'Checking…';
+
+  @override
+  String get reminderHealthAllGood =>
+      'All checks pass — reminders should arrive on time.';
+
+  @override
+  String reminderHealthIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count checks need attention',
+      one: '1 check needs attention',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reminderHealthNotificationsLabel => 'Notifications allowed';
+
+  @override
+  String get reminderHealthNotificationsOk => 'Allowed';
+
+  @override
+  String get reminderHealthNotificationsBlocked =>
+      'Blocked — reminders cannot appear';
+
+  @override
+  String get reminderHealthExactLabel => 'Exact alarms allowed';
+
+  @override
+  String get reminderHealthExactOk => 'Allowed';
+
+  @override
+  String get reminderHealthExactBlocked =>
+      'Not allowed — reminders can be hours late';
+
+  @override
+  String get reminderHealthBatteryLabel => 'Battery optimisation off';
+
+  @override
+  String get reminderHealthBatteryOk => 'Unrestricted';
+
+  @override
+  String get reminderHealthBatteryBlocked =>
+      'Restricted — the phone may pause the app';
+
+  @override
+  String get reminderHealthFixBtn => 'Fix';
+
+  @override
+  String reminderHealthStepsTitle(String oem) {
+    return 'Steps for $oem';
+  }
+
+  @override
+  String get reminderHealthOpenAutostartBtn => 'Open autostart settings';
+
+  @override
+  String get reminderHealthOpenBatteryBtn => 'Open battery settings';
+
+  @override
+  String get reminderHealthOpenSettingsFailed =>
+      'Could not open settings — open them from your phone\'s Settings app.';
+
+  @override
+  String get reminderHealthTestBtn => 'Send a test reminder now';
+
+  @override
+  String get reminderHealthTestHint =>
+      'The reminder appears in your notification bar right away. Lock the screen for a minute to check that it still arrives while the phone is idle.';
+
+  @override
+  String get reminderHealthTestSent =>
+      'Test reminder sent — check your notification bar.';
+
+  @override
+  String reminderHealthTestFailed(String error) {
+    return 'Could not send the test reminder: $error';
+  }
+
+  @override
+  String get oemHyperosName => 'HyperOS / MIUI';
+
+  @override
+  String get oemHyperosIntro =>
+      'Xiaomi, Redmi and POCO phones stop background apps unless you let them start automatically.';
+
+  @override
+  String get oemHyperosStep1 =>
+      'Settings → Apps → Permissions → Autostart → turn on Random Recall.';
+
+  @override
+  String get oemHyperosStep2 =>
+      'Settings → Battery → App battery saver → Random Recall → No restrictions.';
+
+  @override
+  String get oemHyperosStep3 =>
+      'In Recents, long-press the Random Recall card and tap the lock icon so the phone never clears it.';
+
+  @override
+  String get oemColorOsName => 'ColorOS / realme UI / OxygenOS';
+
+  @override
+  String get oemColorOsIntro =>
+      'OPPO, realme and OnePlus phones restrict background activity by default.';
+
+  @override
+  String get oemColorOsStep1 =>
+      'Settings → Battery → App battery management → Random Recall → Allow background activity.';
+
+  @override
+  String get oemColorOsStep2 =>
+      'Settings → Apps → Auto-launch → turn on Random Recall.';
+
+  @override
+  String get oemColorOsStep3 =>
+      'In Recents, tap ⋮ on the Random Recall card and choose Lock.';
+
+  @override
+  String get oemFuntouchName => 'Funtouch OS / OriginOS';
+
+  @override
+  String get oemFuntouchIntro =>
+      'vivo and iQOO phones run an aggressive background power manager.';
+
+  @override
+  String get oemFuntouchStep1 =>
+      'iManager → App manager → Autostart → turn on Random Recall.';
+
+  @override
+  String get oemFuntouchStep2 =>
+      'Settings → Battery → Background power consumption management → Random Recall → allow background power usage.';
+
+  @override
+  String get oemFuntouchStep3 =>
+      'In Recents, long-press the Random Recall card and choose Lock.';
+
+  @override
+  String get oemStockName => 'Android';
+
+  @override
+  String get oemStockIntro =>
+      'On stock Android the two settings above are all that matter. If reminders still miss, check that Battery Saver is off.';
+
+  @override
+  String get oemStockStep1 =>
+      'Settings → Apps → Random Recall → Battery → Unrestricted.';
+
+  @override
+  String get oemStockStep2 =>
+      'Settings → Battery → Battery Saver → off while you expect reminders.';
 }

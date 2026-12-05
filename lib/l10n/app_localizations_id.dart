@@ -1518,4 +1518,172 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get adPrivacyUnavailable =>
       'Pengaturan privasi iklan belum tersedia saat ini.';
+
+  @override
+  String get reminderHealthMenuItem => 'Keandalan pengingat';
+
+  @override
+  String get reminderHealthMenuSubtitle =>
+      'Periksa apakah ponselmu memblokir pengingat';
+
+  @override
+  String get reminderHealthTitle => 'Keandalan pengingat';
+
+  @override
+  String get reminderHealthIntro =>
+      'Sebagian ponsel memblokir aplikasi di latar belakang untuk menghemat baterai, sehingga pengingat berhenti datang tanpa pesan galat. Periksa tiga pengaturan di bawah ini.';
+
+  @override
+  String get reminderHealthChecking => 'Memeriksa…';
+
+  @override
+  String get reminderHealthAllGood =>
+      'Semua pemeriksaan lolos — pengingat seharusnya datang tepat waktu.';
+
+  @override
+  String reminderHealthIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pemeriksaan perlu diperbaiki',
+      one: '1 pemeriksaan perlu diperbaiki',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reminderHealthNotificationsLabel => 'Notifikasi diizinkan';
+
+  @override
+  String get reminderHealthNotificationsOk => 'Diizinkan';
+
+  @override
+  String get reminderHealthNotificationsBlocked =>
+      'Diblokir — pengingat tidak bisa muncul';
+
+  @override
+  String get reminderHealthExactLabel => 'Alarm presisi diizinkan';
+
+  @override
+  String get reminderHealthExactOk => 'Diizinkan';
+
+  @override
+  String get reminderHealthExactBlocked =>
+      'Tidak diizinkan — pengingat bisa terlambat berjam-jam';
+
+  @override
+  String get reminderHealthBatteryLabel => 'Optimasi baterai mati';
+
+  @override
+  String get reminderHealthBatteryOk => 'Tanpa batasan';
+
+  @override
+  String get reminderHealthBatteryBlocked =>
+      'Dibatasi — ponsel bisa menghentikan aplikasi';
+
+  @override
+  String get reminderHealthFixBtn => 'Perbaiki';
+
+  @override
+  String reminderHealthStepsTitle(String oem) {
+    return 'Langkah untuk $oem';
+  }
+
+  @override
+  String get reminderHealthOpenAutostartBtn => 'Buka pengaturan autostart';
+
+  @override
+  String get reminderHealthOpenBatteryBtn => 'Buka pengaturan baterai';
+
+  @override
+  String get reminderHealthOpenSettingsFailed =>
+      'Tidak bisa membuka pengaturan — buka lewat aplikasi Pengaturan ponselmu.';
+
+  @override
+  String get reminderHealthTestBtn => 'Kirim pengingat uji sekarang';
+
+  @override
+  String get reminderHealthTestHint =>
+      'Pengingat langsung muncul di bilah notifikasi. Kunci layar sebentar untuk memastikan pengingat tetap datang saat ponsel diam.';
+
+  @override
+  String get reminderHealthTestSent =>
+      'Pengingat uji terkirim — periksa bilah notifikasimu.';
+
+  @override
+  String reminderHealthTestFailed(String error) {
+    return 'Gagal mengirim pengingat uji: $error';
+  }
+
+  @override
+  String get oemHyperosName => 'HyperOS / MIUI';
+
+  @override
+  String get oemHyperosIntro =>
+      'Ponsel Xiaomi, Redmi, dan POCO menghentikan aplikasi latar belakang kecuali kamu mengizinkannya memulai otomatis.';
+
+  @override
+  String get oemHyperosStep1 =>
+      'Pengaturan → Aplikasi → Izin → Autostart → aktifkan Random Recall.';
+
+  @override
+  String get oemHyperosStep2 =>
+      'Pengaturan → Baterai → Penghemat baterai aplikasi → Random Recall → Tanpa batasan.';
+
+  @override
+  String get oemHyperosStep3 =>
+      'Di Recent, tekan lama kartu Random Recall lalu ketuk ikon gembok agar ponsel tidak menutupnya.';
+
+  @override
+  String get oemColorOsName => 'ColorOS / realme UI / OxygenOS';
+
+  @override
+  String get oemColorOsIntro =>
+      'Ponsel OPPO, realme, dan OnePlus membatasi aktivitas latar belakang secara bawaan.';
+
+  @override
+  String get oemColorOsStep1 =>
+      'Pengaturan → Baterai → Manajemen baterai aplikasi → Random Recall → Izinkan aktivitas latar belakang.';
+
+  @override
+  String get oemColorOsStep2 =>
+      'Pengaturan → Aplikasi → Peluncuran otomatis → aktifkan Random Recall.';
+
+  @override
+  String get oemColorOsStep3 =>
+      'Di Recent, ketuk ⋮ pada kartu Random Recall lalu pilih Kunci.';
+
+  @override
+  String get oemFuntouchName => 'Funtouch OS / OriginOS';
+
+  @override
+  String get oemFuntouchIntro =>
+      'Ponsel vivo dan iQOO memakai pengelola daya latar belakang yang agresif.';
+
+  @override
+  String get oemFuntouchStep1 =>
+      'iManager → Manajer aplikasi → Autostart → aktifkan Random Recall.';
+
+  @override
+  String get oemFuntouchStep2 =>
+      'Pengaturan → Baterai → Manajemen konsumsi daya latar belakang → Random Recall → izinkan penggunaan daya latar belakang.';
+
+  @override
+  String get oemFuntouchStep3 =>
+      'Di Recent, tekan lama kartu Random Recall lalu pilih Kunci.';
+
+  @override
+  String get oemStockName => 'Android';
+
+  @override
+  String get oemStockIntro =>
+      'Di Android standar, dua pengaturan di atas sudah cukup. Kalau pengingat tetap terlewat, pastikan Penghemat Baterai mati.';
+
+  @override
+  String get oemStockStep1 =>
+      'Pengaturan → Aplikasi → Random Recall → Baterai → Tidak dibatasi.';
+
+  @override
+  String get oemStockStep2 =>
+      'Pengaturan → Baterai → Penghemat Baterai → matikan saat kamu menunggu pengingat.';
 }
