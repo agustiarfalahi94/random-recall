@@ -41,6 +41,8 @@ class NotificationScheduler {
   ///      is not due yet (see `review_schedule.dart`). The user's window and
   ///      daily count are unchanged: when there are fewer due cards than slots,
   ///      the rest of the day is topped up from the cards that are not due.
+  ///      Intervals are capped at one pass through the collection
+  ///      ([reviewIntervalCap]), so a card is never held out past its turn.
   ///   6. Slots whose time has already passed [now] are excluded.
   ///   7. Inside whichever pool rules 4–5 land on, cards answered correctly
   ///      recently are less likely to be picked than cards answered wrong or
@@ -75,6 +77,13 @@ class NotificationScheduler {
     // Allow frequency to exceed question count by repeating questions if necessary.
     final dailyFrequency = frequency;
 
+    // No card may be held out longer than one full pass through the collection:
+    // past that point it is not scheduled, it is skipped and backfilled.
+    final maxIntervalDays = reviewIntervalCap(
+      cardCount: questionIds.length,
+      dailyCount: dailyFrequency,
+    );
+
     // Walk the calendar, not the clock. `now.add(Duration(days: n))` adds real
     // time, so across a DST change it lands on the wrong local date: +24 h from
     // 23:30 on the day before spring-forward is 00:30 on the day after the
@@ -90,6 +99,16 @@ class NotificationScheduler {
 
       if (!activeDays.contains(weekday)) continue;
 
+      // Due dates move during the week: a card answered today on a one-day step
+      // is due tomorrow, and tomorrow's slots have to see that. Judging every
+      // day's draw against `now` froze the due pool at build time, so a card that
+      // came due mid-week was "not due" on the very day it should lead — and the
+      // recency weight then ranked it *below* the cards it had just overtaken.
+      // Anchoring each day to the day being filled (never earlier than `now`) is
+      // the safe direction: a card can be counted due up to one window early,
+      // never late.
+      final drawNow = targetDate.isAfter(now) ? targetDate : now;
+
       // Pick distinct questions for this day
       final dayUsedIds = <int>{};
       final dayQuestionIds = <int>[];
@@ -101,7 +120,8 @@ class NotificationScheduler {
           dayUsedIds,
           rng,
           practiceHistory,
-          now,
+          drawNow,
+          maxIntervalDays,
         );
         if (picked != null) {
           dayQuestionIds.add(picked);
@@ -199,6 +219,7 @@ class NotificationScheduler {
     Random rng,
     Map<int, QuestionPractice> practice,
     DateTime now,
+    int maxIntervalDays,
   ) {
     int? drawFrom(Iterable<int> pool) => pickWeighted(
       candidates: pool.toList(),
@@ -210,7 +231,9 @@ class NotificationScheduler {
     // The cards whose interval has elapsed come first — that is what makes the
     // schedule per-card instead of a plain rotation. Inside the due group the
     // week/day rules still apply, so a due card is never shown twice in one day.
-    final due = all.where((id) => isReviewDue(practice[id], now));
+    final due = all.where(
+      (id) => isReviewDue(practice[id], now, maxDays: maxIntervalDays),
+    );
 
     for (final pool in [
       due.where((id) => !weekUsed.contains(id) && !dayUsed.contains(id)),

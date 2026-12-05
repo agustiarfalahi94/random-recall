@@ -19,10 +19,11 @@ import '../../models/question_practice.dart';
 ///  * a question with a strong record (≥ 5 answers, ≥ 80% correct) is damped
 ///    further: it has clearly landed.
 ///
-/// This is not a due-date schedule. Nothing here reads a per-card interval,
-/// because the app does not store one yet — it is a recency-and-accuracy tilt,
-/// sized so that it behaves exactly like the old uniform random draw for a
-/// user with no practice history at all.
+/// This is not itself the schedule. The per-card interval in
+/// `review_schedule.dart` decides *whether* a card is due, which is what puts it
+/// in the first pool; the weight below only orders the cards inside whatever
+/// pool the draw landed on. It is sized so that a user with no practice history
+/// at all consumes exactly the same random draw as the old uniform pick.
 const double kNeverAnsweredWeight = 3.0;
 const double kLastAnswerWrongWeight = 3.0;
 

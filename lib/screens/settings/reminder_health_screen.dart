@@ -135,13 +135,32 @@ class _ReminderHealthScreenState extends State<ReminderHealthScreen>
   Future<void> _openNotificationSettings() async {
     try {
       await AppSettings.openAppSettings(type: AppSettingsType.notification);
-    } catch (_) {}
+    } catch (_) {
+      _showOpenSettingsFailed();
+    }
   }
 
   Future<void> _openAlarmSettings() async {
     try {
       await AppSettings.openAppSettings(type: AppSettingsType.alarm);
-    } catch (_) {}
+    } catch (_) {
+      _showOpenSettingsFailed();
+    }
+  }
+
+  /// The Fix buttons exist for a user whose reminders are already failing, so a
+  /// swallow here is the one thing they must not get: the row stays red with no
+  /// explanation and nothing to try. Same message as the autostart fallback.
+  void _showOpenSettingsFailed() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppLocalizations.of(context)!.reminderHealthOpenSettingsFailed,
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   Future<void> _requestBatteryExemption() async {

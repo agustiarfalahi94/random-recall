@@ -13,7 +13,7 @@
         "test/core/notifications/notification_scheduler_determinism_test.dart",
         "test/core/notifications/draw_weighting_test.dart"
       ],
-      "note": "Every card carries a review interval: a run of correct answers picks a step on the 1/3/7/16/35/75-day ladder and the scheduler draws due cards before cards that are not due yet, topping the day up to the user's count. The interval is derived from score_records, not stored on the question, so there is no schema or sync field and undo/restore reproduce it. docs/SESSION_NOTES.md §33 records the design; §26 is the tilt it replaced."
+      "note": "Every card carries a review interval: a run of correct answers picks a step on the 1/3/7/16/35/75-day ladder and the scheduler draws due cards before cards that are not due yet, topping the day up to the user's count. The interval is derived from score_records, not stored on the question, so there is no schema or sync field and undo/restore reproduce it. Every rung is capped at one pass through the collection (reviewIntervalCap), so a card cannot be scheduled past its turn. docs/SESSION_NOTES.md §35 records the cap and §33 the ladder; §26 is the tilt it replaced."
     },
     {
       "id": "active-recall",

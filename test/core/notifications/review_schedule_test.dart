@@ -8,14 +8,19 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 // Every card now carries a review interval, derived from the answers already in
-// `score_records` (nothing new is stored). Two things have to hold or the claim
+// `score_records` (nothing new is stored). Three things have to hold or the claim
 // "cards come back when they are due" is still cosmetic:
 //
 //   1. The ladder demonstrably moves a card further out the more often it was
 //      recalled, and drops it back after a wrong answer.
-//   2. The draw picks due cards before cards that are not due yet, even when the
-//      weighting favours the not-due one, and still fills the user's daily count
-//      when there are not enough due cards.
+//   2. No step outlives one pass through the collection. A 75-day interval in a
+//      50-card deck at 3 a day is four passes of being skipped and backfilled —
+//      the cap turns that into "due by its turn", which is the whole point.
+//   3. The draw picks due cards before cards that are not due yet, and still
+//      fills the user's daily count when there are not enough due cards.
+//   4. Due-ness is re-read for each day of the window, so a card that comes due
+//      mid-week leads its own day instead of being judged against the build
+//      time for the whole week.
 
 QuestionPractice card({
   int id = 1,
@@ -62,6 +67,53 @@ void main() {
           greaterThanOrEqualTo(reviewIntervalDays(i)),
         );
       }
+    });
+
+    test('a cap shortens a long step but never lengthens a short one', () {
+      expect(reviewIntervalDays(6, maxDays: 16), 16);
+      expect(reviewIntervalDays(5, maxDays: 16), 16); // 35 → 16
+      expect(reviewIntervalDays(3, maxDays: 2), 2); // 7 → 2
+      expect(reviewIntervalDays(0, maxDays: 1), 1);
+      expect(reviewIntervalDays(1, maxDays: 75), 1); // already shorter
+    });
+  });
+
+  group('reviewIntervalCap', () {
+    test('one pass through the collection, in whole days', () {
+      expect(reviewIntervalCap(cardCount: 50, dailyCount: 3), 16); // 16.67
+      expect(reviewIntervalCap(cardCount: 10, dailyCount: 3), 3);
+      expect(reviewIntervalCap(cardCount: 5, dailyCount: 3), 1);
+      expect(reviewIntervalCap(cardCount: 2, dailyCount: 1), 2);
+    });
+
+    test('a collection smaller than the daily count still gets a day', () {
+      expect(reviewIntervalCap(cardCount: 1, dailyCount: 3), 1);
+      expect(reviewIntervalCap(cardCount: 0, dailyCount: 3), 1);
+    });
+
+    test('the cap never exceeds the longest rung of the ladder', () {
+      expect(reviewIntervalCap(cardCount: 5000, dailyCount: 1), 75);
+    });
+
+    test('an impossible daily count falls back to the raw ladder', () {
+      expect(reviewIntervalCap(cardCount: 50, dailyCount: 0), 75);
+      expect(reviewIntervalCap(cardCount: 50, dailyCount: -1), 75);
+    });
+
+    test('a capped deck cannot hold a mastered card past one pass', () {
+      // 50 cards at 3 a day is a 16-day pass. A card with six right answers in a
+      // row and no answer for 17 days would sit out four more passes on the raw
+      // ladder; capped, it is already due.
+      final mastered = card(
+        lastAnsweredAt: ago(const Duration(days: 17)),
+        streak: 6,
+        total: 6,
+        correct: 6,
+      );
+      final cap = reviewIntervalCap(cardCount: 50, dailyCount: 3);
+      expect(isReviewDue(mastered, now), isFalse);
+      expect(isReviewDue(mastered, now, maxDays: cap), isTrue);
+      expect(reviewDueAt(mastered, maxDays: cap), ago(const Duration(days: 1)));
     });
   });
 
@@ -136,104 +188,219 @@ void main() {
       );
     }
 
+    Map<String, List<int>> byDay(List<ScheduledSlot> drawn) {
+      final out = <String, List<int>>{};
+      for (final slot in drawn) {
+        out
+            .putIfAbsent(
+              '${slot.scheduledAt.month}-${slot.scheduledAt.day}',
+              () => [],
+            )
+            .add(slot.questionId);
+      }
+      return out;
+    }
+
     test('a due card outranks an equally weighted card that is not due', () {
-      // Both answered three days ago, so the draw weighting gives them the same
-      // weight — only the streak separates them: card 2 is on a 1-day interval
-      // and is due, card 1 is on a 7-day interval and is not.
+      // Nine cards at one a day caps the ladder at nine days, and one slot a day
+      // means the day can be filled without ever touching a card that is not
+      // due. Cards 1 and 2 are the same age and carry the same damped weight
+      // (0.7: a strong record), and differ only on the ladder: card 2 is on a
+      // one-day step and is due, card 1 has six right answers in a row so its
+      // nine-day (capped) step keeps it out of the due pool all week. The other
+      // seven cards are not due either.
       final history = {
         1: card(
           id: 1,
-          lastAnsweredAt: ago(const Duration(days: 3)),
-          streak: 3,
-          total: 3,
-          correct: 3,
-        ),
-        2: card(
-          id: 2,
-          lastAnsweredAt: ago(const Duration(days: 3)),
-          streak: 1,
-          total: 1,
-          correct: 1,
-        ),
-      };
-      final drawn = slots(history: history, seed: 4, ids: [1, 2]);
-      expect(drawn, isNotEmpty);
-      expect(
-        {for (final s in drawn) s.questionId},
-        {2},
-        reason:
-            'the not-due card should not appear while a due card is waiting: '
-            '${drawn.map((s) => s.questionId).toList()}',
-      );
-    });
-
-    test('the daily count is topped up when fewer cards are due', () {
-      // One due card (wrong this morning is not due yet, so use a 2-day gap) and
-      // two cards on longer intervals: every day must still be full.
-      final history = {
-        1: card(id: 1, lastAnsweredAt: ago(const Duration(days: 2)), streak: 1),
-        2: card(
-          id: 2,
-          lastAnsweredAt: ago(const Duration(days: 2)),
-          streak: 4,
-          total: 4,
-          correct: 4,
-        ),
-        3: card(
-          id: 3,
           lastAnsweredAt: ago(const Duration(days: 2)),
           streak: 6,
           total: 6,
           correct: 6,
         ),
+        2: card(
+          id: 2,
+          lastAnsweredAt: ago(const Duration(days: 2)),
+          streak: 1,
+          total: 6,
+          correct: 5,
+        ),
+        for (final id in [3, 4, 5, 6, 7, 8, 9])
+          id: card(
+            id: id,
+            lastAnsweredAt: ago(const Duration(days: 1)),
+            streak: 6,
+            total: 6,
+            correct: 6,
+          ),
       };
-      final drawn = slots(history: history, seed: 9, frequency: 3);
-      final byDay = <String, List<int>>{};
-      for (final slot in drawn) {
-        final key = '${slot.scheduledAt.month}-${slot.scheduledAt.day}';
-        byDay.putIfAbsent(key, () => []).add(slot.questionId);
+      const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+      final drawn = slots(history: history, seed: 4, ids: ids);
+      expect(drawn, isNotEmpty);
+      for (final entry in byDay(drawn).entries) {
+        expect(
+          entry.value.first,
+          2,
+          reason:
+              'day ${entry.key} led with a card that was not due: '
+              '${entry.value}',
+        );
       }
-      expect(byDay, isNotEmpty);
-      for (final entry in byDay.entries) {
+      expect(
+        drawn.map((s) => s.questionId).toSet(),
+        {2},
+        reason:
+            'one slot a day is filled by the due card, so the not-due cards are '
+            'never reached — being topped up is not the same as being preferred',
+      );
+    });
+
+    test('the daily count is topped up when fewer cards are due', () {
+      // Nine cards at three a day caps the ladder at three days. Card 1 is due;
+      // the other eight were answered yesterday on a three-day step, so they
+      // are not — every active day must still carry three slots.
+      final history = {
+        1: card(id: 1, lastAnsweredAt: ago(const Duration(days: 2)), streak: 1),
+        for (final id in [2, 3, 4, 5, 6, 7, 8, 9])
+          id: card(
+            id: id,
+            lastAnsweredAt: ago(const Duration(days: 1)),
+            streak: 4,
+            total: 4,
+            correct: 4,
+          ),
+      };
+      final drawn = slots(
+        history: history,
+        seed: 9,
+        frequency: 3,
+        ids: const [1, 2, 3, 4, 5, 6, 7, 8, 9],
+      );
+      final days = byDay(drawn);
+      expect(days, isNotEmpty);
+      for (final entry in days.entries) {
         expect(
           entry.value,
           hasLength(3),
           reason: 'day ${entry.key} was short: ${entry.value}',
         );
-        expect(entry.value.toSet(), {1, 2, 3});
       }
     });
 
     test('the due card leads the day it is scheduled on', () {
+      // Six cards at two a day caps the ladder at three days. Card 1 was last
+      // seen four days ago, so it is due when the first day is built (the draw
+      // runs at 07:00, before the `now` used elsewhere in this file); the other
+      // five were answered yesterday, so they are not due yet — though they come
+      // due later in the week, which is why only the first day is asserted.
       final history = {
-        1: card(id: 1, lastAnsweredAt: ago(const Duration(days: 2)), streak: 1),
-        2: card(
-          id: 2,
-          lastAnsweredAt: ago(const Duration(days: 2)),
+        1: card(
+          id: 1,
+          lastAnsweredAt: ago(const Duration(days: 4)),
           streak: 5,
           total: 5,
           correct: 5,
         ),
+        for (final id in [2, 3, 4, 5, 6])
+          id: card(
+            id: id,
+            lastAnsweredAt: ago(const Duration(days: 1)),
+            streak: 5,
+            total: 5,
+            correct: 5,
+          ),
       };
-      final drawn = slots(history: history, seed: 1, frequency: 2, ids: [1, 2]);
-      final firstDay = drawn
-          .where(
-            (s) =>
-                s.scheduledAt.month == drawn.first.scheduledAt.month &&
-                s.scheduledAt.day == drawn.first.scheduledAt.day,
-          )
-          .map((s) => s.questionId)
-          .toList();
-      expect(firstDay.first, 1);
-      expect(firstDay.toSet(), {1, 2});
+      const ids = [1, 2, 3, 4, 5, 6];
+      final drawn = slots(history: history, seed: 1, frequency: 2, ids: ids);
+      final days = byDay(drawn);
+      expect(days, isNotEmpty);
+      expect(
+        days.values.first.first,
+        1,
+        reason:
+            'the first day did not lead with the due card: '
+            '${days.values.first}',
+      );
+      for (final entry in days.entries) {
+        expect(entry.value, hasLength(2));
+      }
+    });
+
+    test('a card that comes due during the week leads its own day', () {
+      // Nine cards at one a day caps the ladder at nine days. Card 1 is on a
+      // three-day step and was answered today, so it comes due on the fifth day
+      // of the window; the other eight were answered two days ago on a nine-day
+      // step and are not due at all this week. Judging every day against the
+      // build time would leave card 1 not-due for the whole week, and its own
+      // day would be topped up with the heavier cards instead.
+      final history = {
+        1: card(
+          id: 1,
+          lastAnsweredAt: ago(const Duration(hours: 14)),
+          streak: 2,
+          total: 2,
+          correct: 2,
+        ),
+        for (final id in [2, 3, 4, 5, 6, 7, 8, 9])
+          id: card(
+            id: id,
+            lastAnsweredAt: ago(const Duration(days: 2)),
+            streak: 6,
+            total: 6,
+            correct: 6,
+          ),
+      };
+      const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+      final drawn = slots(history: history, seed: 5, ids: ids);
+      final days = byDay(drawn);
+      expect(days.keys, hasLength(NotificationScheduler.daysToSchedule));
+      final dueDay = days.keys.elementAt(4);
+      expect(
+        days[dueDay],
+        [1],
+        reason:
+            'the day the card came due was topped up instead: '
+            '${days[dueDay]}',
+      );
+    });
+
+    test('a card held past the cap is drawn on the first day', () {
+      // Six cards at two a day caps the ladder at three days. Card 1 has six
+      // right answers in a row and was answered four days ago: the raw 75-day
+      // rung would keep it out of the due pool entirely, the capped one does not.
+      final history = {
+        1: card(
+          id: 1,
+          lastAnsweredAt: ago(const Duration(days: 4)),
+          streak: 6,
+          total: 6,
+          correct: 6,
+        ),
+        for (final id in [2, 3, 4, 5, 6])
+          id: card(
+            id: id,
+            lastAnsweredAt: ago(const Duration(days: 1)),
+            streak: 6,
+            total: 6,
+            correct: 6,
+          ),
+      };
+      const ids = [1, 2, 3, 4, 5, 6];
+      final drawn = slots(history: history, seed: 7, frequency: 2, ids: ids);
+      final days = byDay(drawn);
+      expect(days.values.first.first, 1);
+      expect(
+        drawn.map((s) => s.questionId).toSet().contains(1),
+        isTrue,
+        reason: 'the capped card must appear in the plan at all',
+      );
     });
 
     test('a full ladder of long intervals still fills every active day', () {
-      // Every card answered correctly six times in a row three days ago: none is
-      // due for 75 days, so the schedule must fall back to the old pools rather
-      // than emit an empty week.
+      // Nine cards at two a day caps the ladder at four days, and every card was
+      // answered correctly six times three days ago — none is due, so the
+      // schedule must fall back to the old pools rather than emit an empty week.
       final history = {
-        for (final id in [1, 2, 3])
+        for (final id in [1, 2, 3, 4, 5, 6, 7, 8, 9])
           id: card(
             id: id,
             lastAnsweredAt: ago(const Duration(days: 3)),
@@ -242,7 +409,12 @@ void main() {
             correct: 6,
           ),
       };
-      final drawn = slots(history: history, seed: 3, frequency: 2);
+      final drawn = slots(
+        history: history,
+        seed: 3,
+        frequency: 2,
+        ids: const [1, 2, 3, 4, 5, 6, 7, 8, 9],
+      );
       expect(drawn, hasLength(NotificationScheduler.daysToSchedule * 2));
     });
   });
