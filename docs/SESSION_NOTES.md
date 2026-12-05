@@ -1568,3 +1568,40 @@ The canonical URL, `og:image` and `og:url` now hold the absolute domain.
 twice (`docs/privacy/` and `site/privacy/`) until Pages is turned off. Keep them the same or
 delete one. The Play Console and AdMob URLs still point at GitHub Pages, and they need a manual
 change in the consoles.
+
+## 41. Account deletion runs on the website, and the release path is written down (2026-12-05)
+
+**Why the page changed.** Play accepts "a link that initiates account deletion, a customer service
+email or a form". The page led with "fastest way: inside the app" and pushed a reader who no longer
+had the app to a 30-day email wait. A page that sends people back to the app is the weakest form
+of that list.
+
+**What the form does.** `docs/privacy/delete.js` signs the visitor in (Google popup, or email and
+password), deletes the four subcollections the app writes (`questions`, `categories`,
+`score_records`, `private`) in batches of 400, deletes `users/{uid}`, then calls `deleteUser` and
+signs out. That is the same order as `ProfileService._deleteUserData`, which matters: Firestore
+does not cascade, and the auth session must still exist while the data goes.
+
+**Why it needs no server.** The visitor's own credentials carry the write. `firestore.rules` allows
+`write` only when `request.auth.uid == userId`, and a delete has `request.resource == null`, so
+the existing rule already permits it. A Cloud Function would have needed the Blaze plan, which this
+project does not have.
+
+**Two states, both compliant.** `firebase-config.js` ships with an empty `apiKey`. While it is
+empty the page hides the form, says the form is not on yet, and keeps the email route. Nothing
+breaks if the owner never fills it in.
+
+**Setup the owner must do once.** Add a Web app in Firebase project settings and paste `apiKey`,
+`authDomain`, `projectId` and `appId` into `site/privacy/firebase-config.js`. Check that App Check
+enforcement for Firestore is off for web traffic; an enforced App Check rejects a browser with no
+token and the page shows "The server refused the request".
+
+**The runbook.** `store/DEPLOYMENT_RUNBOOK.md` is the fixed path: permissions Tama must grant, the
+one-time App content and store settings, the five files to send per release, the upload steps, the
+five device checks, and the failure table. The owner holds only `Manage store presence` and
+`Manage policy declarations` is still missing, so the runbook writes every such step as a request
+to Tama.
+
+**Not covered.** The form has not been run in a browser against the live project: no Web app
+config exists yet, so the page showed the unconfigured state. Do A5 in the runbook before a
+release depends on it.

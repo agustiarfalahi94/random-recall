@@ -1,0 +1,208 @@
+# Deployment runbook — Random Recall
+
+Fixed, end-to-end steps from a merged release to a live app on Google Play.
+Use this file for every release. Do not improvise a step.
+
+**Who does what**
+
+| Person | Does |
+|---|---|
+| Owner (Agustiar) | Builds the release, writes the copy, sends the files, checks the upload |
+| Tama (Play Console owner) | Uploads the AAB, edits the store listing, completes App content, promotes the release |
+| Google | Reviews the release, then serves it |
+
+The owner has **Manage store presence** only. Tama holds the rest. Anything that needs a
+permission in the tables below is a request to Tama, not a task the owner can finish alone.
+
+**Fixed values**
+
+| Item | Value |
+|---|---|
+| App name | Random Recall: Daily Practice |
+| Package | `com.inkpebble.randomrecall` |
+| Play listing | https://play.google.com/store/apps/details?id=com.inkpebble.randomrecall |
+| Website | https://random-recall-app.web.app/ |
+| Privacy policy URL | https://random-recall-app.web.app/privacy/ |
+| Account deletion URL | https://random-recall-app.web.app/privacy/delete-account.html |
+| Contact email | `agustiarfalahi@gmail.com` |
+| AdMob app ID | `ca-app-pub-5748487724665031~8799782807` |
+| AdMob publisher ID | `pub-5748487724665031` |
+
+---
+
+## Part A — One-time setup (do once, then skip)
+
+### A1. Permissions for Tama to grant
+
+1. Open **Play Console → Users and permissions**.
+2. Select the owner account.
+3. Grant these permissions:
+
+| Permission | Needed for | Why it matters |
+|---|---|---|
+| Manage store presence | Store listing, pricing, country list | The owner cannot edit the listing without it |
+| Manage policy declarations | App content: Data safety, privacy policy URL, ads, target audience, content rating | Without it the Data safety form cannot be opened, and a release cannot be published |
+| Release to testing tracks | Upload the AAB to Internal testing | Without it nobody can upload a build |
+| Release to production, exclude devices, and use Play App Signing | Promote a tested release | Without it the release stops at the testing track |
+
+4. Save. Ask Tama to confirm the save, because the screen does not send a mail.
+
+### A2. Store settings — Tama, **Store presence → Main store listing**
+
+1. Paste the rows of `store/PLAY_STORE_LISTING.md` → **Store settings**.
+2. Set **Website** to `https://random-recall-app.web.app/`.
+3. Set **Privacy policy** to `https://random-recall-app.web.app/privacy/`.
+4. Save.
+
+### A3. App content — Tama, **Policy → App content**
+
+Open each row. Fill it from `store/PLAY_STORE_LISTING.md`.
+
+| Row | Answer |
+|---|---|
+| Privacy policy | `https://random-recall-app.web.app/privacy/` |
+| App access | All functionality is available without special access. Sign-in is optional, and every feature works signed out |
+| Ads | Yes, the app contains ads |
+| Content rating | Complete the questionnaire with the answers in the store file |
+| Target audience | 13 and older. The app has no child-directed content |
+| Data safety | Copy the table in `store/PLAY_STORE_LISTING.md` → Data safety |
+| Data deletion | `https://random-recall-app.web.app/privacy/delete-account.html`, and tick that users can also request deletion inside the app |
+| News app | No |
+| COVID-19 apps | No |
+| Government app | No |
+| Financial features | None |
+
+The Data safety form has one trap. The deletion URL is a page that deletes the account by
+itself, so answer **"Users can request that their data is deleted"** and give that URL. Do not
+give a page that only explains a policy.
+
+### A4. Link AdMob to the listing — owner
+
+1. Open https://admob.google.com/v2/apps/8799782807/settings.
+2. Click **Link to Google Play** in **App store details**.
+3. Search `com.inkpebble.randomrecall` and select the listing.
+4. Click **Continue**. The status moves from **Requires review** to **Ready** in 2–3 days.
+
+AdMob reads the developer website from the Play listing. A4 puts it there. Then AdMob can find
+`app-ads.txt` on that host.
+
+### A5. Confirm the deletion page works — owner
+
+1. Open https://random-recall-app.web.app/privacy/delete-account.html.
+2. Sign in with a test account that has at least one question and one practice record.
+3. Type `DELETE` and press the red button.
+4. Confirm the page says the account is deleted.
+5. Open the app on a phone and sign in with that account. The app must refuse, because the
+   account no longer exists.
+
+If step 3 stops with "The form on this page is not switched on yet", the web config is missing.
+See `site/README.md` → **Deletion page setup**.
+
+---
+
+## Part B — Every release, start to finish
+
+### B1. Build the release — owner
+
+1. Confirm `main` holds every fix. Merge `develop` into `main` through a release PR.
+2. On `main`, run:
+
+```bash
+export PATH="$PATH:$HOME/flutter/bin"
+flutter build appbundle --release
+python3 tools/preflight.py
+```
+
+3. Tag the commit `vX.Y.Z` and push the tag. CI builds the AAB and attaches it to the GitHub
+   Release.
+4. Download the AAB **from that release**. Do not send a local build.
+
+### B2. Send one message to Tama — owner
+
+Attach or link these five items:
+
+| # | Item | Source |
+|---|---|---|
+| 1 | `app-release.aab` | GitHub Release asset for the tag |
+| 2 | Release notes, English | `store/RELEASE_NOTES.md` |
+| 3 | Release notes, Indonesian | `store/RELEASE_NOTES.md` |
+| 4 | New or changed screenshots | `store/assets/screenshots/` |
+| 5 | Version name and build number | `pubspec.yaml` |
+
+Use this text for the message:
+
+```
+Random Recall X.Y.Z (build N).
+
+1. Upload the attached AAB to Internal testing.
+2. Use the release notes below for both languages.
+3. Tell me when the track is live, so I can install it and check.
+Do not promote to production until I reply.
+
+Notes EN:
+<copy from store/RELEASE_NOTES.md>
+
+Notes ID:
+<copy from store/RELEASE_NOTES.md>
+```
+
+### B3. Upload to Internal testing — Tama
+
+1. Open **Play Console → Testing → Internal testing → Create new release**.
+2. Upload `app-release.aab`.
+3. Paste the English notes, then the Indonesian notes.
+4. Resolve any error Play shows. Do not change the build number to hide an error.
+5. Click **Save**, then **Review release**, then **Start rollout to Internal testing**.
+6. Send the owner the confirmation.
+
+### B4. Check the build on a phone — owner
+
+1. Open the Internal testing opt-in link on the phone.
+2. Install the build from Play. It must show the same version name and build number.
+3. Check these five things once:
+   - the app opens and reaches the home screen;
+   - Google sign-in completes;
+   - one reminder fires;
+   - one question can be answered;
+   - Profile → Delete Account opens the confirmation.
+4. Reply to Tama with "checked" or with the failure.
+
+### B5. Promote to production — Tama
+
+1. Open **Production → Create new release**.
+2. Select the build that passed B4. Do not upload a new file.
+3. Paste the same notes.
+4. Click **Start rollout to production**, with a staged rollout of 20%.
+5. Send the owner the confirmation.
+
+### B6. Close the release — owner
+
+1. Write the result in `docs/SESSION_NOTES.md`, including what was **not** checked.
+2. Raise the rollout to 100% after 3 days with no crash report.
+3. Reply to any review from a user inside 48 hours.
+
+---
+
+## Part C — When something fails
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| "Version code N has already been used" | The build number did not rise | Bump the build number, rebuild, send a new AAB |
+| "App content is incomplete" | A row in A3 is empty | Tama opens **App content** and finishes that row |
+| "You do not have permission" | A permission in A1 is missing | Ask Tama for that row |
+| Ads do not appear | AdMob still says **Requires review** | Finish A4, then wait 2–3 days |
+| Review rejected for "account deletion" | The deletion URL is missing or wrong | Use the fixed URL above, and confirm A5 |
+| Review rejected for "data safety" | The form disagrees with the app | Re-check the table in `store/PLAY_STORE_LISTING.md` |
+
+---
+
+## Part D — What the owner sends back after a release
+
+Send these four lines to the person who maintains this repository, so the record stays true:
+
+```
+Version: X.Y.Z (build N)
+Track: internal / production
+Checked on device: yes or no
+Problems found: none, or a short list
+```

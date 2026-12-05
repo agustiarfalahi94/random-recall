@@ -17,6 +17,8 @@ and it is already linked in `.firebaserc` at the repo root.
 | `site/assets/icon-512.png` | App icon |
 | `site/assets/og-cover.png` | Social preview image, copied from the Play feature graphic |
 | `site/privacy/` | Copy of `docs/privacy/`. The privacy policy and the delete-account page |
+| `site/privacy/delete.js` | The delete page's form: sign in, delete the Firestore tree, delete the auth account |
+| `site/privacy/firebase-config.js` | Public Firebase web settings for that form. Empty until the owner adds a Web app |
 | `firebase.json` (repo root) | Hosting config: publishes `site/`, adds cache and security headers |
 
 `site/privacy/` is a copy, not a link. Change `docs/privacy/` and copy the files again, or
@@ -31,6 +33,24 @@ move the source of truth here. Keep both places the same while GitHub Pages stil
 
 The project is linked, so `firebase use --add` is not needed. The canonical URL, `og:image`
 and `og:url` in `site/index.html` already hold the absolute live address.
+
+## Deletion page setup
+
+The delete page can remove an account by itself. It needs one public setting file, one time.
+
+1. Open <https://console.firebase.google.com/project/random-recall-app/settings/general>.
+2. Scroll to **Your apps** and click the web icon (`</>`).
+3. Name the app `delete-account-page` and click **Register app**. Do not tick Hosting.
+4. Copy `apiKey`, `authDomain`, `projectId` and `appId` from the snippet.
+5. Paste the four values into `docs/privacy/firebase-config.js`, then copy that file to
+   `site/privacy/`.
+6. Deploy, then run step A5 of `store/DEPLOYMENT_RUNBOOK.md`.
+
+Until step 5 the page hides the form and keeps the email request. It stays compliant.
+
+Check App Check in the console. If Firestore enforcement is on, a browser without a token is
+refused and the page says so. Either keep enforcement off for web or add a reCAPTCHA key for the
+web app.
 
 ## Add a screenshot
 
