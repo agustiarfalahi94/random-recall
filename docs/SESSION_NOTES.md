@@ -1370,3 +1370,40 @@ above this one, newest first). The section above was renumbered from §19 to §3
 rebase (that number had since been taken by the pre-tag gate), its three CHANGELOG bullets were
 folded into the existing `### Added` list instead of opening a second one, and the settings tile was
 re-inserted above the Manage categories row because `develop` had changed the same block.
+
+## 37. Paid-ad creatives for Meta and Google, and three release-evidence rules (2026-12-05)
+
+**Why.** The banner ad is the only revenue, and AdMob reported IDR554 over the last 7 days from 9
+impressions — growth has to come from installs, and paid installs need creatives. None existed:
+`store/assets/` holds the Play listing graphics, which are the wrong shape for a feed or a story and
+have a different job (describe the app) than an ad (say one thing fast).
+
+**What was added.** `tools/make_promo_ads.py` generates six PNGs in `store/promo/` from the same
+`store/raw/` captures the Play screenshots are built from: 1:1 (`meta-feed`, 1080x1080), 9:16
+(`meta-story`, 1080x1920) and 1.91:1 (`google-display`, 1200x628), each in en and id.
+`store/PROMO_ADS.md` carries the copy that goes into the ad units next to the creative — headline,
+primary text, description and call to action per platform, with character counts — plus the
+pre-spend checklist.
+
+**Layout gotcha, caught by looking at the render.** The first draft pinned "Available on Google Play"
+to the bottom of the canvas and dropped the device on top of it, so the two overlapped in both tall
+sizes. The device is now sized from the space left under the copy, allowed to overshoot by 40% so its
+bottom edge crops off the canvas the way a print ad does, and the foot line sits under the button.
+Worth recording because the overlap was invisible in the code and obvious in the PNG.
+
+**Copy rule.** Every claim in the creatives is also a claim in `store/PLAY_STORE_LISTING.md` — free,
+no subscription, no IAP, works offline, ads-supported. `tools/claims.json` stays the arbiter: an ad
+may not say something the listing would not.
+
+**Three release-evidence rules, imported from outside this repo.** A codex-era release-evidence
+folder in `~/Documents/Codex/` (another project's PR/verdict/tester trail, no rules file in it)
+showed three habits worth keeping, now in `AGENTS.md` under "Release evidence": verify the
+*downloaded* published artifact (version, certificate, digest) rather than the local build; re-review
+the amended diff of a scoped fix instead of restarting the whole branch; and write down what a
+session could not check instead of letting the next one assume it passed.
+
+**1.2.1 smoke test on the XTab (post-`main`).** The release APK built from the tagged `main` commit
+installed cleanly and the package reports `versionName=1.2.1`, `versionCode=59`. Cold start 2.7 s, the
+welcome screen and the email login screen both render, and logcat shows no `FATAL` / `E.`-level Flutter
+error. **Not covered:** this XTab is signed out, so sign-in was not completed, no reminder was fired
+and no question flow was exercised — those paths are still only covered by the unit tests.

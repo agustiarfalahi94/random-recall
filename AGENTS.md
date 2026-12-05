@@ -33,6 +33,22 @@ certificates plus the `serverClientId` client in `google-services.json`, 16 KB a
 `flutter build appbundle --release` and before `git tag`. It exits 1 with the failing line; never
 tag past a FAIL by "fixing" the check — bump the version or rebuild the bundle.
 
+## Release evidence
+
+Three habits that keep "it passed locally" from being read as "it shipped correctly":
+
+- **Verify the published artifact, not the local build.** After a `v*` tag publishes, download the
+  APK/AAB *from that tag* and check it against what was reviewed: `versionName`/`versionCode`, the
+  release certificate, and its SHA-256 against the digest the release claims. A local
+  `flutter build` proves the source compiles; it does not prove the file strangers download is that
+  build.
+- **A scoped fix gets a scoped re-review.** Review the amended diff against the commit that was
+  reviewed before, not the whole branch again, and re-run only the gate that could have moved.
+  Restarting everything hides what the fix touched; reviewing nothing hides whether it holds.
+- **Carry the limits forward, in writing.** Whatever the session could not check — no device, no
+  Play upload, no sign-in on a real account — goes in that release's "Not covered" line in
+  `docs/SESSION_NOTES.md`, so the next session inherits the gap instead of assuming a test happened.
+
 ## Device testing hygiene (required)
 
 A physical device (the 12T, the XTab, the 15) that is left with the app in the foreground keeps the

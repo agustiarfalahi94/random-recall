@@ -28,3 +28,4 @@ adb logcat -s flutter -v time     # app logs on the test device
 4. **GitHub publishes the release-signed APK only.** Debug APKs are built locally (`flutter build apk --debug`) for device testing and never uploaded. CI's debug build is a compile check, so its signing key is irrelevant. (Previously CI published a debug APK signed with a per-run random key — that broke Google Sign-In for downloaders and forced an uninstall before every install.)
 5. HyperOS refuses `adb install` → push APK to `/sdcard/Download/` and install manually.
 6. After big dependency bumps: `flutter clean` if the build complains about stale plugin registrants.
+7. A local build is not evidence. After a tag publishes, verify the **downloaded** release artifact (version, certificate, SHA-256) — see "Release evidence" in `AGENTS.md`.
