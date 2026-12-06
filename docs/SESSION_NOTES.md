@@ -1712,5 +1712,41 @@ that earns nothing.
 a Google sign-up would attach the test data to the real account. That is not acceptable. The email
 path needs the link from `agustiarfalahi+a5@gmail.com`, and no agent tool reads that inbox.
 
-**Not covered.** AdMob has not answered the review. Runbook A5 is still not run, so no account has
-been deleted through the web page yet.
+**Not covered.** AdMob has not answered the review. Runbook A5 part 2 ran later the same day;
+section 44 holds the result and the two limits it found.
+
+## 44. A5 runs on the live page, and two limits stop the rest (2026-12-06)
+
+The owner connected the Gmail app to the agent, so the verification link is now readable. Three
+test accounts went through the live delete page: `agustiarfalahi+a5@gmail.com`,
+`agustiarfalahi.a5b@gmail.com` and `agustiarfalahi+a5c@gmail.com`. Each run showed "Your account
+and data are deleted. You can close this page.", hid the signed-in block, and left an address that
+no longer signs in (`INVALID_LOGIN_CREDENTIALS`). The page, the form, the `DELETE` gate and the
+sign-out all work against the real project.
+
+**The page needs a fresh sign-in.** The first delete stopped with "For your safety the session
+expired" because ten minutes had passed since the sign-in. A second sign-in and an immediate press
+of the red button deleted the account. The runbook now says this.
+
+**Limit 1: the live ruleset is not the file in this repository.** The page and the REST API got
+`permission-denied` for every create and update under `users/{uid}` with a verified, own-uid
+account, while `getDoc`, a collection list and a delete of a missing document were accepted. App
+Check is not the cause: enforcement rejects reads as well, and the reads passed. The repository
+rules allow that write, so the live ruleset must differ. No document was ever created for a test
+account, so the four-proof table is complete except the Firestore row. If writes fail for all
+clients, cloud backup is broken for every user, and that is a release blocker. Read
+**Firestore → Rules** in the console before the next release.
+
+**Limit 2: the app rejects the runbook's own test address.** `email_signup_screen.dart` and
+`email_auth_screen.dart` validate with `^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$`, which has no `+`. A plus
+address is the only fresh address that reaches the owner's inbox: a dotted address is a different
+Gmail mailbox, not the same one. Part 1 step 2 of A5 therefore fails as written. The installed
+build is also sideloaded, and App Check reports "Too many attempts", so the app sends a placeholder
+token and shows "Sign up failed" after Firebase Authentication has already made the account.
+
+**Not covered.** No Firestore document was deleted, because none could be created. The app-side
+proof (a sign-in that fails after deletion) was not run.
+
+**Two possible fixes, not applied.** Allow `+` in both validators, and read the live rules against
+`firestore.rules`. Both need an owner decision, because one changes the app and the other can change
+what every client may write.

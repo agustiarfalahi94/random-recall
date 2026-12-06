@@ -144,7 +144,7 @@ the app. AdMob says "We didn't find a developer website in your app listing on G
 is a Play Console value, not a file on this site. Both steps are done on 2026-12-06, so the next
 message from AdMob is the result of the review.
 
-### A5. Confirm the deletion page works — owner (not run yet)
+### A5. Confirm the deletion page works — part 2 done on 2026-12-06
 
 Use a fresh email account, not a real user. A plus address on the owner's own mailbox works:
 `agustiarfalahi+a5@gmail.com`. The verification mail arrives in the normal inbox.
@@ -184,6 +184,34 @@ Use a fresh email account, not a real user. A plus address on the owner's own ma
 
 A message is not a proof. "The server refused the request" means App Check blocked the write, and
 the account still exists.
+
+**Result on 2026-12-06.** Part 2 ran on the live page with three test accounts:
+`agustiarfalahi+a5@gmail.com`, `agustiarfalahi.a5b@gmail.com` and `agustiarfalahi+a5c@gmail.com`.
+The page reported success each time, and a later sign-in with each of the three addresses returns
+`INVALID_LOGIN_CREDENTIALS`.
+
+| Check | Result |
+|---|---|
+| The page | Pass. The success text shows, and the signed-in block hides |
+| Firebase Authentication → Users | Pass. A sign-in for each of the three addresses fails |
+| Firestore → `users` | Not proven. No document ever existed under a test account |
+| The app | Not run. The app cannot make the test account |
+
+A delete that comes more than a few minutes after the sign-in stops with "For your safety the
+session expired". Sign in again and press the red button at once.
+
+**Limit 1: the live Firestore rules refuse every create and update.** The web page and the REST
+API returned `permission-denied` for each write under `users/{uid}` with a verified account, while
+the same account could read and delete. The rules in this repository allow that write, so the live
+ruleset is not the file in this repository. Read the live text in **Firestore → Rules**. If it
+refuses writes for all clients, cloud backup fails for every user, and that stops a release. The
+deletion path is not blocked by it: a delete of a missing document was accepted.
+
+**Limit 2: the app cannot make the test account of step 2.** The email validator in the app
+rejects `+` addresses (`^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$`). A plus address is the only fresh
+address that reaches the owner's inbox, so Part 1 step 2 fails as written. The installed build is
+also sideloaded: App Check reports "Too many attempts", the app sends a placeholder token, and the
+sign-up shows "Sign up failed" after Firebase Authentication has already made the account.
 
 If step 12 stops with "The form on this page is not switched on yet", the web config is missing.
 See `site/README.md` → **Deletion page setup**.
