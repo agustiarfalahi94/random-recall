@@ -154,7 +154,8 @@ Both URLs are served by Firebase Hosting from `site/privacy/` (project `random-r
 never by hand on the live site.
 
 Play requires two deletion paths for an app with accounts: one inside the app and one on this web
-page. The app has the in-app path in the profile screen, so keep both.
+page. The page deletes the account by itself (sign in, confirm, done), and the app has the in-app
+path in the profile screen. Keep both. `store/DEPLOYMENT_RUNBOOK.md` holds the full release path.
 
 ## Data safety (paste into the Console — verified against the code 2026-12-04)
 
@@ -176,8 +177,9 @@ carry no longer applies: the app does not accept a number, link one, or ask for 
 Also declare (Play asks these separately):
 
 - Data is **encrypted in transit** (HTTPS to Firebase/AdMob).
-- Users can **delete their account and data from inside the app** (Profile → Delete account), and a
-  request form exists at `docs/privacy/delete-account.html`.
+- Users can **delete their account and data from inside the app** (Profile → Delete account) and
+  **on the web page** at `docs/privacy/delete-account.html`, which deletes the account by itself
+  after a sign-in. The page also takes an email request as a fallback.
 - **No data is sold.** Nothing is shared with third parties except the advertising ID, with Google
   AdMob, for advertising.
 - **No** location, contacts, camera, microphone, files, health or financial data.

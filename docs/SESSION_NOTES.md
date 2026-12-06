@@ -77,7 +77,7 @@ Branches: `develop` & `main` in sync. Working tree should be clean after commits
 - **No IAP / no entitlement** — RevenueCat and `purchases_flutter` were removed. Do not add a client-trusted `is_premium` flag back (it used to be restored from the user-writable Firestore doc, i.e. self-grantable).
 - **iOS**: dependency upgrades changed iOS plugin versions — run `flutter build ios --no-codesign` to validate before any iOS release. **STATUS: explicitly deferred — iOS is not a near-term target ("maybe next year, maybe never"). Do NOT spend time on iOS validation unless the user says they're targeting iOS.** (Note: `app_settings` 8.x was skipped because it requires Swift Package Manager; revisit that choice only if iOS becomes real.)
 - **Play Store**: release signing exists locally; CI release signing + Play upload steps are commented out in the workflow ("FUTURE" section in `CI_CD_SETUP.md`). Data Safety form + privacy policy needed.
-- Firestore rules: deployed ✅ (100 KB write cap live).
+- Firestore rules: deployed ✅. The 100 KB write cap that was live from 2026-08-06 is removed, because it blocked every write (section 44b).
 - **Device test 2026-11-14 (Xiaomi 12T / 22071212AG, Android 15, Wi-Fi):** installed the `0.14.0+53` debug APK. With Private DNS set to `dns.adguard.com` **no ad can load** — GMS logs `CronetUrlRequest: net::ERR_CONNECTION_REFUSED` and `Ad failed to load : 0`, because AdGuard refuses the ad domains. Turning Private DNS off fixes it immediately. With it off: `canRequestAds=true`, `banner loaded (320x50)`, and the banner is visible on Home, Settings and Profile, absent on the question screen (`enterExcludedScreen()`), and back on Home after closing it. Question-screen screenshots are black **by design** — `MainActivity` sets `FLAG_SECURE` around quiz screens via `lib/core/utils/screen_security.dart`; use `uiautomator dump` (`grep 'Test Ad'`) to verify the banner structurally instead of `screencap`. Note: the "Ad privacy settings" row does not appear in Settings while the debug geography is `disabled` and no consent message is published — that is the documented UMP behaviour, not a bug.
 - **Production-readiness audit (2026-11-13) — code is launch-ready, the release package is not.** Verified good: per-user Firestore rules with default deny, App Check wired (Play Integrity in release), no keystore/`google-services.json`/`key.properties`/`.env` in git, `targetSdk 36` / `minSdk 24` / `versionCode 52`, Crashlytics + Analytics wired, seven maintained docs. Still open: **Play App Signing SHA-1 not registered in Firebase** (Google Sign-In will fail for Play installs — the top blocker), App Check *enforced* per product in the Firebase console, real AdMob IDs + a published consent message, privacy-policy and account-deletion URLs, Data Safety form, store assets, closed testing (12 testers / 14 days). CI now also builds the Play AAB on `v*` tags. PII in release logs and the dead RevenueCat proguard keeps were fixed in the same pass.
 
@@ -1568,3 +1568,273 @@ The canonical URL, `og:image` and `og:url` now hold the absolute domain.
 twice (`docs/privacy/` and `site/privacy/`) until Pages is turned off. Keep them the same or
 delete one. The Play Console and AdMob URLs still point at GitHub Pages, and they need a manual
 change in the consoles.
+
+## 41. Account deletion runs on the website, and the release path is written down (2026-12-05)
+
+**Why the page changed.** Play accepts "a link that initiates account deletion, a customer service
+email or a form". The page led with "fastest way: inside the app" and pushed a reader who no longer
+had the app to a 30-day email wait. A page that sends people back to the app is the weakest form
+of that list.
+
+**What the form does.** `docs/privacy/delete.js` signs the visitor in (Google popup, or email and
+password), deletes the four subcollections the app writes (`questions`, `categories`,
+`score_records`, `private`) in batches of 400, deletes `users/{uid}`, then calls `deleteUser` and
+signs out. That is the same order as `ProfileService._deleteUserData`, which matters: Firestore
+does not cascade, and the auth session must still exist while the data goes.
+
+**Why it needs no server.** The visitor's own credentials carry the write. `firestore.rules` allows
+`write` only when `request.auth.uid == userId`, and a delete has `request.resource == null`, so
+the existing rule already permits it. A Cloud Function would have needed the Blaze plan, which this
+project does not have.
+
+**Two states, both compliant.** `firebase-config.js` ships with an empty `apiKey`. While it is
+empty the page hides the form, says the form is not on yet, and keeps the email route. Nothing
+breaks if the owner never fills it in.
+
+**Setup, done the same day.** `firebase apps:create web delete-account-page` added the Web app
+`1:737631418905:web:a01175c2c8c7809981c888`, and `firebase apps:sdkconfig WEB <id>` printed the four
+public values now in both copies of `firebase-config.js`. A wrong-password sign-in on the live page
+returns "That email and password do not match an account", which proves the key is accepted and the
+Auth endpoint answers. Still open: the Google popup has not been tried, and App Check enforcement
+for Firestore is unverified — an enforced App Check rejects a browser with no token and the page
+says "The server refused the request".
+
+**The runbook.** `store/DEPLOYMENT_RUNBOOK.md` is the fixed path: permissions Tama must grant, the
+one-time App content and store settings, the five files to send per release, the upload steps, the
+five device checks, and the failure table. The owner holds only `Manage store presence` and
+`Manage policy declarations` is still missing, so the runbook writes every such step as a request
+to Tama.
+
+**Not covered.** No account has actually been deleted through the form: that needs a real test
+account and a real password. Do A5 in the runbook before a release depends on it.
+
+## 42. app-ads.txt, and why AdMob said it could not verify the app (2026-12-05)
+
+**The AdMob banner.** "We couldn't verify Random Recall: Daily Practice (Android)" is not an app
+failure. The page names the cause itself: "We didn't find a developer website in your app listing
+on Google Play." AdMob crawls the developer website in the Play listing and reads
+`https://<that-domain>/app-ads.txt`. With no website in the listing there is nothing to crawl, so
+the check fails before it ever reaches a file.
+
+**What was added.** `site/app-ads.txt` with one line:
+`google.com, pub-5748487724665031, DIRECT, f08c47fec0942fa0`, taken from the AdMob snippet. It is
+at the domain root because AdMob looks only there. Deployed and checked: 200, `text/plain`, body
+matches.
+
+The `f08c47fec0942fa0` value is Google's certification authority ID. It is the same in every
+app-ads.txt for every publisher, so it is not a secret and not account-specific.
+
+**Two remaining steps are in Play Console, not on this site.** The developer website field must
+hold `https://random-recall-app.web.app/`, and AdMob → App settings → **Link to Google Play** must
+point at the package. Until both exist AdMob cannot start the crawl, and it keeps the app on
+"Requires review".
+
+**Not covered.** The AdMob crawl has not run against the new file: it needs the Play listing field
+first.
+
+### 42b. The two AdMob apps (2026-12-06)
+
+The AdMob account holds two Android apps for the same product, and they are not equal.
+
+| AdMob app ID | Ad units | Google Play link |
+|---|---|---|
+| `~8799782807` | 2 active (banner `…/2809264532`, interstitial `…/3438646461`) | none |
+| `~8780059328` | 0 | `com.inkpebble.randomrecall` |
+
+The app is built against `~8799782807`. The ad unit IDs in `ad_config.dart` sit under it, and an
+ad unit cannot move between AdMob apps. So `~8799782807` is the real app, and it is the one that
+needs the store link. `~8780059328` is an empty duplicate made by a second **Add app** run. It can
+be hidden with **App visibility**, but AdMob does not delete apps.
+
+Linking the store to `~8780059328` would look correct in the apps list and be wrong in practice:
+the verified app would carry no traffic, and the app that serves ads would stay unverified.
+
+**The block found on 2026-12-06.** The search in **Add stores to app** shows the Play listing as
+**Added**, and **Continue** is grey, because the duplicate holds the link. A store ID links to one
+AdMob app at a time. AdMob help 13683020 is the fix: duplicate → App settings → App store details →
+**Edit** → **Clear store details** → Save. The page states that a clear lets you "reuse its package
+name or store ID in a different app". Then the real app takes the link, and the duplicate loses ad
+serving. It has no ad units, so the loss is zero.
+
+**Play Console paths that changed.** The current console has no "Contact details" item in the left
+menu. The website and the privacy URL are on **Store settings → Store listing contact details →
+Edit**. Tags are on the same page, under **App category**. The owner's app ID in the console URL is
+`4973753372253495604` and the developer ID is `5283230677261898389`.
+
+### 42c. Gmail "Send mail as" ends in January 2027 (2026-12-06)
+
+Google support page 17101213 says that from January 2027 Gmail stops the "Send as" feature for
+addresses that Google does not host, on the web and in the mobile apps. Gmailify and POP fetching
+stop in the same month. Gmail aliases and Workspace identities continue to work.
+
+The free custom-domain plan must not depend on that feature. Forwarding into Gmail stays, so mail
+is read there. To answer from `support@`, use the mail host's own webmail or add the account to
+the Gmail mobile app, which Google keeps.
+
+## 43. The Play and AdMob blocks are cleared (2026-12-06)
+
+**Play Console.** The developer website and the privacy URL are now on **Store settings → Store
+listing contact details**. The tags are Education, Study guide and Test preparation. "Study"
+alone and the flashcard tags were left out, because a tag must be obvious to a user who never saw
+the app.
+
+**AdMob.** The store details on the duplicate app `~8780059328` were cleared with the help page
+13683020 procedure. The Play listing now links to the real app `~8799782807`, which holds the two
+ad units. The wizard shows step 3 **Verify app**, so the link and the verification request are in.
+AdMob crawls `https://random-recall-app.web.app/app-ads.txt` in this step. The review takes 2–3
+days, and the owner reads the result on **App settings**.
+
+**Email: no paid domain.** The owner chose to skip a custom domain. The support address stays
+`agustiarfalahi@gmail.com`, and no DNS records are needed. Section 42c stays as a record only: it
+matters again if an address on a custom domain is ever bought. Nothing in the store listing or the
+site changes now.
+
+**A5 has a trap: a test notification writes no practice record.** Runbook A5 asks for one question
+and one practice record. Two code facts make that harder than it reads.
+
+- A score record comes only from a real reminder. `sendTestNotification` routes to the practice
+  screen with `isPractice: true`, and both question screens skip `insertScoreRecord` in that case.
+  So the owner answers a scheduled reminder, or adds one `score_records` document by hand.
+- An email sign-up stays unverified until the link is tapped, and `SyncService.performBackup`
+  returns early for an unverified user. A test account with no verified address never reaches
+  Firestore, so the deletion test would prove nothing.
+
+The runbook now gives the full step list and the four proofs. A page message is not a proof. The
+account being absent from **Authentication → Users** is.
+
+**"Monetize with Play" is not AdMob.** The dashboard offers a merchant account for in-app purchases
+and subscriptions. It has no link to AdMob, which pays per impression. The app sells nothing, so the
+card stays empty. Runbook A6 records this, so a later session does not sign up for tax and bank work
+that earns nothing.
+
+**The first A5 attempt stopped at the verification mail.** The XTab was reachable for one command
+(`8004`, app 1.2.1 build 59) and then dropped off adb. It holds one Google account, the owner's, so
+a Google sign-up would attach the test data to the real account. That is not acceptable. The email
+path needs the link from `agustiarfalahi+a5@gmail.com`, and no agent tool reads that inbox.
+
+**Not covered.** AdMob has not answered the review. Runbook A5 part 2 ran later the same day;
+section 44 holds the result and the two limits it found.
+
+## 44. A5 runs on the live page, and two limits stop the rest (2026-12-06)
+
+The owner connected the Gmail app to the agent, so the verification link is now readable. Three
+test accounts went through the live delete page: `agustiarfalahi+a5@gmail.com`,
+`agustiarfalahi.a5b@gmail.com` and `agustiarfalahi+a5c@gmail.com`. Each run showed "Your account
+and data are deleted. You can close this page.", hid the signed-in block, and left an address that
+no longer signs in (`INVALID_LOGIN_CREDENTIALS`). The page, the form, the `DELETE` gate and the
+sign-out all work against the real project.
+
+**The page needs a fresh sign-in.** The first delete stopped with "For your safety the session
+expired" because ten minutes had passed since the sign-in. A second sign-in and an immediate press
+of the red button deleted the account. The runbook now says this.
+
+**Limit 1: the live ruleset is not the file in this repository.** The page and the REST API got
+`permission-denied` for every create and update under `users/{uid}` with a verified, own-uid
+account, while `getDoc`, a collection list and a delete of a missing document were accepted. App
+Check is not the cause: enforcement rejects reads as well, and the reads passed. The repository
+rules allow that write, so the live ruleset must differ. No document was ever created for a test
+account, so the four-proof table is complete except the Firestore row. If writes fail for all
+clients, cloud backup is broken for every user, and that is a release blocker. Read
+**Firestore → Rules** in the console before the next release.
+
+**Limit 2: the app rejects the runbook's own test address.** `email_signup_screen.dart` and
+`email_auth_screen.dart` validate with `^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$`, which has no `+`. A plus
+address is the only fresh address that reaches the owner's inbox: a dotted address is a different
+Gmail mailbox, not the same one. Part 1 step 2 of A5 therefore fails as written. The installed
+build is also sideloaded, and App Check reports "Too many attempts", so the app sends a placeholder
+token and shows "Sign up failed" after Firebase Authentication has already made the account.
+
+**Not covered.** No Firestore document was deleted, because none could be created. The app-side
+proof (a sign-in that fails after deletion) was not run.
+
+**Two possible fixes, not applied.** Allow `+` in both validators, and read the live rules against
+`firestore.rules`. Both need an owner decision, because one changes the app and the other can change
+what every client may write.
+
+### 44b. Root cause: Firestore has no `size` property, so every write failed (2026-12-06)
+
+The owner answered with option B and asked for the rules to be deployed. The deploy printed
+"latest version of firestore.rules already up to date, skipping upload", so the live ruleset was
+the repository file all along. The fault was inside that file.
+
+**The line.** `allow write: if ... && (request.resource == null || request.resource.size < 100000)`.
+`request.resource.size` is a Cloud Storage property. In Cloud Firestore the `Resource` type has
+`data` and `id`, and no size. The expression raises an error, and the rules engine treats an error
+as a deny.
+
+**Why only writes failed, and why nobody saw it.**
+
+1. A create or an update evaluates the right side of the `||`, which errors, so the write is denied.
+2. A delete makes `request.resource == null` true, and the `||` short-circuits, so the delete passes.
+3. `SyncService` catches the `permission-denied`, so the app shows no error and the local data stays
+   on the phone.
+
+The commit `ebe235c` added the cap on 2026-08-06. From that day to this one, no account could save
+to Firestore. This session found it only because A5 tried to write a test document.
+
+**The fix.** The condition is removed, and a comment in `firestore.rules` names the reason. Firestore
+already refuses a document above 1 MiB, which is the limit the cap was trying to copy. The rule now
+reads `allow write: if request.auth != null && request.auth.uid == userId;`. `firebase.json` gained a
+`firestore` target that points at the file, because the deploy could not find one. Deployed on
+2026-12-06.
+
+**A5 then passed, with data.** Account `agustiarfalahi+a5e@gmail.com` held a profile document, one
+question and one practice record. The page deleted the tree and the account, the success text
+showed, and a sign-in returns `INVALID_LOGIN_CREDENTIALS`. An admin listing of
+`users/{uid}` printed nothing afterwards; on an empty path that command prints nothing, which was
+checked against a path that never held a document.
+
+**Not covered.** The app-side proof still needs an account the app can make. The `+` validator
+blocks the runbook address, and the sideloaded build fails App Check. That is section 44, and it is
+not fixed yet.
+
+## 45. The `+` validator is fixed, and the runbook gets a message for Tama (2026-12-06)
+
+**The validator.** `email_signup_screen.dart` and `email_auth_screen.dart` both checked the address
+with `^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$`. The pattern has no `+`, so `agustiarfalahi+a5e@gmail.com`,
+the address runbook A5 tells the owner to use, was refused before Firebase Authentication saw it.
+Both patterns now read `^[\w\-\.+]+@([\w-]+\.)+[\w-]{2,4}$`, and a comment names the reason. The
+rest of the check is unchanged: one `@`, a dot in the domain, and a 2–4 letter last part.
+
+This is the owner's answer **A** to the decision in section 44b. It travels inside PR #81, so the
+fix and the record of the A5 run that found it land together.
+
+**Why the fix is safe.** A plus sign is a legal character in the local part of an address, and
+Firebase Authentication accepts it. The field is a convenience check only; the server still decides
+whether an address is valid and whether it exists. An address without `+` behaves exactly as before.
+
+**The runbook question.** In a company the runbook is a contract between teams: it names who does a
+step and who validates it, and the signature is what makes a release auditable. This project has
+three actors, not two teams — the owner, Tama, and Google — and one of the two people cannot read
+this repository. So the file has two jobs here, and they are separate:
+
+1. **A permission map.** It says which step needs a Play Console permission, and it writes that step
+   as a request to Tama. That is the job that keeps a release from stalling.
+2. **A validation record.** Only step B4 and the A5 proof are real validation. Every other step is a
+   description of an action, not a check with a signature.
+
+The gap is visible: no step names who validates it. `store/TAMA-HANDOFF.md` closes the half that can
+be closed without a second person — it gives Tama the steps and gives the owner the three things to
+read after Tama replies.
+
+**The new file.** `store/TAMA-HANDOFF.md` holds the message for Tama in two parts: the two requests
+open today (three permissions and the App content rows), and the five files plus ten steps of a
+release. Indonesian first, English copy for the record. It points at runbook A1, A3, B2, B3 and B5,
+so the two files must change together.
+
+**The XTab holds the fix now.** A debug APK built from `c3ba52a` is installed on the ADVAN XTab
+(`1.2.2`, debuggable). A debug build uses the App Check debug provider, so it prints a secret
+instead of failing. The install replaces the sideloaded release build and clears the app data. The
+secret is `270a68da-c415-4445-acca-1acaa5e77e4e`. Add it in the Firebase console before A5 part 1
+runs: App Check → Apps → the Android app → **Manage debug tokens**. Without it Firestore refuses
+every write. `ProfileService.deleteAccountEmailAuth` deletes the Firestore data before it deletes
+the account, so the delete stops at the first refused write and the account stays.
+
+**A limit on the pre-send check.** The owner account holds **Manage store presence** only. **Policy →
+App content** needs **Manage policy declarations**, so that screen can refuse to open for the owner.
+The "Before sending" section of `store/TAMA-HANDOFF.md` now says to send the App content list
+unchanged when Play refuses the screen.
+
+**Not covered.** No new AAB exists, so the validator fix is not on Play. A5 part 1 still needs the
+debug token above, and then one signed-in delete on the XTab.
+

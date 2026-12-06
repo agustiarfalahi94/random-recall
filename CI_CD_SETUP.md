@@ -86,7 +86,7 @@ Added 2026-08-06 (plugin replaced 2026-11-25, see `docs/SESSION_NOTES.md` §16):
 - **Anti-enumeration login** — unknown emails and wrong passwords show one generic error.
 - **`allowBackup="false"`** — local data can't be pulled from Google Drive backups (cloud sync covers logged-in users).
 - **Dead config/deps removed** — PostHog meta-data (SDK not used) and the unused `http` package.
-- **Firestore rules: 100 KB/document write cap** — deploy via `firebase deploy --only firestore:rules`.
+- **Firestore rules: one rule per user tree** — deploy via `firebase deploy --only firestore:rules`. The `firestore` target in `firebase.json` points at `firestore.rules`. The 100 KB write cap was removed on 2026-12-06: the rules language has no document size property, and the check blocked every write (see `docs/SESSION_NOTES.md` §44b).
 
 ### Pre-release checklist
 - ⬜ **`main` contains every fix being shipped** — merge the `release/X.Y.Z` PR into `main` first,

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Delete your account — Random Recall</title>
-    <meta name="description" content="How to delete your Random Recall account and everything stored with it." />
+    <meta name="description" content="Delete your Random Recall account and all data stored with it, on this page or inside the app." />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -22,31 +22,84 @@
         Applies to <strong>Random Recall: Daily Practice</strong> (<code>com.inkpebble.randomrecall</code>)
         by Agustiar Falahi / Inkpebble Studio.
       </p>
-      <p class="meta">Last updated: 20 November 2026</p>
+      <p class="meta">Last updated: 5 December 2026</p>
 
-      <div class="card">
-        <h2>Fastest way — inside the app</h2>
-        <ol>
-          <li>Open <strong>Random Recall</strong> and go to the <strong>Profile</strong> tab.</li>
-          <li>Tap <strong>Delete Account</strong>.</li>
-          <li>Confirm, and sign in again with Google or your email and password when asked. That re-authentication step is what proves the account is yours.</li>
-        </ol>
+      <section class="card" id="delete-now" data-delete-app data-lang="en">
+        <h2>Delete now on this page</h2>
         <p>
-          Deletion happens immediately. Your questions, categories, practice history, streak and
-          challenge progress, profile details and the sign-in account itself are all removed, and
-          the app wipes its local copy on that device.
+          Sign in with the same account you use in Random Recall. This page deletes your practice data
+          and then the sign-in account itself. You do not need the app, and you do not wait for a reply.
         </p>
-      </div>
+        <p class="warn">
+          This cannot be undone. Questions, topics, practice history, scores, streaks, challenge
+          progress and your profile are removed permanently.
+        </p>
 
-      <h2>If you can no longer open the app</h2>
+        <div data-role="unconfigured">
+          <p>
+            The form on this page is not switched on yet. Use the email request below, and your account
+            is deleted within 30 days.
+          </p>
+        </div>
+
+        <div data-role="form" hidden>
+          <div data-role="signed-out">
+            <button type="button" class="btn-web" data-role="google">Continue with Google</button>
+            <p class="divider">or sign in with email and password</p>
+            <form data-role="email-form">
+              <label>
+                Email
+                <input type="email" data-role="email" autocomplete="username" required />
+              </label>
+              <label>
+                Password
+                <input type="password" data-role="password" autocomplete="current-password" required />
+              </label>
+              <button type="submit" class="btn-web">Sign in</button>
+            </form>
+          </div>
+
+          <div data-role="signed-in" hidden>
+            <p>Signed in as <strong data-role="who"></strong>.</p>
+            <label>
+              Type DELETE to confirm
+              <input type="text" data-role="confirm" autocomplete="off" spellcheck="false" />
+            </label>
+            <button type="button" class="btn-web btn-web--danger" data-role="delete" disabled>
+              Delete my account permanently
+            </button>
+            <button type="button" class="btn-web btn-web--quiet" data-role="cancel">Not now</button>
+          </div>
+
+          <div data-role="done" hidden>
+            <p class="done-text">
+              Your account and data are deleted. Open the app, and it starts as a new install.
+            </p>
+          </div>
+        </div>
+
+        <p class="status" data-role="status" role="status" aria-live="polite"></p>
+        <noscript>
+          <p>This form needs JavaScript. Use the email request below instead.</p>
+        </noscript>
+      </section>
+
+      <h2>Other ways to delete</h2>
       <p>
-        Email <a href="mailto:agustiarfalahi@gmail.com?subject=Delete%20my%20Random%20Recall%20account">agustiarfalahi@gmail.com</a>
-        from the address linked to the account and ask for deletion. Requests are handled within 30 days and you get a confirmation when it is done.
+        <strong>Inside the app.</strong> Open Random Recall, go to the <strong>Profile</strong> tab, tap
+        <strong>Delete Account</strong>, and sign in again when asked. The app also clears the copy on
+        that device.
+      </p>
+      <p>
+        <strong>By email.</strong> Write to
+        <a href="mailto:agustiarfalahi@gmail.com?subject=Delete%20my%20Random%20Recall%20account">agustiarfalahi@gmail.com</a>
+        from the address linked to the account and ask for deletion. Requests are handled within 30
+        days, and you get a confirmation when it is done.
       </p>
 
       <h2>What is deleted</h2>
       <ul>
-        <li>The sign-in account (email/password or Google) in Firebase Authentication.</li>
+        <li>The sign-in account (email and password, or Google) in Firebase Authentication.</li>
         <li>Your profile: display name and email address.</li>
         <li>Everything you created: questions, answers, categories, practice records, statistics, streak and challenge progress.</li>
         <li>The local copy of that data on the device, when deletion is started from inside the app.</li>
@@ -81,34 +134,84 @@
         Berlaku untuk <strong>Random Recall: Daily Practice</strong>
         (<code>com.inkpebble.randomrecall</code>) oleh Agustiar Falahi / Inkpebble Studio.
       </p>
-      <p class="meta">Terakhir diperbarui: 20 November 2026</p>
+      <p class="meta">Terakhir diperbarui: 5 Desember 2026</p>
 
-      <div class="card">
-        <h2>Cara tercepat — dari dalam aplikasi</h2>
-        <ol>
-          <li>Buka <strong>Random Recall</strong>, lalu masuk ke tab <strong>Profil</strong>.</li>
-          <li>Ketuk <strong>Hapus Akun</strong>.</li>
-          <li>Konfirmasi, lalu masuk lagi dengan Google atau email dan kata sandi saat diminta. Langkah masuk ulang itu yang membuktikan akun ini memang milikmu.</li>
-        </ol>
+      <section class="card" data-delete-app data-lang="id">
+        <h2>Hapus sekarang di halaman ini</h2>
         <p>
-          Penghapusan langsung terjadi. Pertanyaan, kategori, riwayat latihan, progres streak dan
-          tantangan, data profil, serta akun masuknya ikut terhapus, dan aplikasi membersihkan salinan
-          lokal di perangkat itu.
+          Masuk dengan akun yang sama seperti di Random Recall. Halaman ini menghapus data latihanmu,
+          lalu akun masuknya sendiri. Aplikasi tidak dibutuhkan, dan kamu tidak perlu menunggu balasan.
         </p>
-      </div>
+        <p class="warn">
+          Ini tidak bisa dibatalkan. Pertanyaan, topik, riwayat latihan, skor, streak, progres tantangan,
+          dan profilmu terhapus permanen.
+        </p>
 
-      <h2>Kalau aplikasinya sudah tidak bisa dibuka</h2>
+        <div data-role="unconfigured">
+          <p>
+            Formulir di halaman ini belum dinyalakan. Pakai permintaan lewat email di bawah, dan akunmu
+            dihapus dalam 30 hari.
+          </p>
+        </div>
+
+        <div data-role="form" hidden>
+          <div data-role="signed-out">
+            <button type="button" class="btn-web" data-role="google">Lanjut dengan Google</button>
+            <p class="divider">atau masuk dengan email dan kata sandi</p>
+            <form data-role="email-form">
+              <label>
+                Email
+                <input type="email" data-role="email" autocomplete="username" required />
+              </label>
+              <label>
+                Kata sandi
+                <input type="password" data-role="password" autocomplete="current-password" required />
+              </label>
+              <button type="submit" class="btn-web">Masuk</button>
+            </form>
+          </div>
+
+          <div data-role="signed-in" hidden>
+            <p>Masuk sebagai <strong data-role="who"></strong>.</p>
+            <label>
+              Tulis HAPUS untuk konfirmasi
+              <input type="text" data-role="confirm" autocomplete="off" spellcheck="false" />
+            </label>
+            <button type="button" class="btn-web btn-web--danger" data-role="delete" disabled>
+              Hapus akun saya permanen
+            </button>
+            <button type="button" class="btn-web btn-web--quiet" data-role="cancel">Belum sekarang</button>
+          </div>
+
+          <div data-role="done" hidden>
+            <p class="done-text">
+              Akun dan datamu sudah terhapus. Buka aplikasinya, dan aplikasi mulai seperti pemasangan baru.
+            </p>
+          </div>
+        </div>
+
+        <p class="status" data-role="status" role="status" aria-live="polite"></p>
+        <noscript>
+          <p>Formulir ini butuh JavaScript. Pakai permintaan lewat email di bawah.</p>
+        </noscript>
+      </section>
+
+      <h2>Cara lain untuk menghapus</h2>
       <p>
-        Kirim email ke
+        <strong>Dari dalam aplikasi.</strong> Buka Random Recall, masuk ke tab <strong>Profil</strong>,
+        ketuk <strong>Hapus Akun</strong>, lalu masuk lagi saat diminta. Aplikasi juga membersihkan
+        salinan di perangkat itu.
+      </p>
+      <p>
+        <strong>Lewat email.</strong> Kirim email ke
         <a href="mailto:agustiarfalahi@gmail.com?subject=Hapus%20akun%20Random%20Recall">agustiarfalahi@gmail.com</a>
-        dari alamat yang terhubung ke akun dan
-        minta penghapusan. Permintaan diproses dalam 30 hari dan kamu akan menerima konfirmasi setelah
-        selesai.
+        dari alamat yang terhubung ke akun dan minta penghapusan. Permintaan diproses dalam 30 hari, dan
+        kamu menerima konfirmasi setelah selesai.
       </p>
 
       <h2>Yang dihapus</h2>
       <ul>
-        <li>Akun masuk (email/kata sandi atau Google) di Firebase Authentication.</li>
+        <li>Akun masuk (email dan kata sandi, atau Google) di Firebase Authentication.</li>
         <li>Profil: nama tampilan dan alamat email.</li>
         <li>Semua yang kamu buat: pertanyaan, jawaban, kategori, catatan latihan, statistik, progres streak dan tantangan.</li>
         <li>Salinan lokal data tersebut di perangkat, kalau penghapusan dimulai dari dalam aplikasi.</li>
@@ -142,5 +245,8 @@
         <a href="mailto:agustiarfalahi@gmail.com">agustiarfalahi@gmail.com</a>
       </footer>
     </div>
+
+    <script src="firebase-config.js"></script>
+    <script type="module" src="delete.js"></script>
   </body>
 </html>
