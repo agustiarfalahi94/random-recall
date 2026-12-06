@@ -1702,5 +1702,15 @@ and one practice record. Two code facts make that harder than it reads.
 The runbook now gives the full step list and the four proofs. A page message is not a proof. The
 account being absent from **Authentication → Users** is.
 
+**"Monetize with Play" is not AdMob.** The dashboard offers a merchant account for in-app purchases
+and subscriptions. It has no link to AdMob, which pays per impression. The app sells nothing, so the
+card stays empty. Runbook A6 records this, so a later session does not sign up for tax and bank work
+that earns nothing.
+
+**The first A5 attempt stopped at the verification mail.** The XTab was reachable for one command
+(`8004`, app 1.2.1 build 59) and then dropped off adb. It holds one Google account, the owner's, so
+a Google sign-up would attach the test data to the real account. That is not acceptable. The email
+path needs the link from `agustiarfalahi+a5@gmail.com`, and no agent tool reads that inbox.
+
 **Not covered.** AdMob has not answered the review. Runbook A5 is still not run, so no account has
 been deleted through the web page yet.

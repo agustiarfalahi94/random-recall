@@ -188,6 +188,21 @@ the account still exists.
 If step 12 stops with "The form on this page is not switched on yet", the web config is missing.
 See `site/README.md` → **Deletion page setup**.
 
+### A6. "Monetize with Play" is not AdMob — no action
+
+The app dashboard shows a **Monetize with Play** card with a **Get started** button. Do not press it
+for this app.
+
+**Monetize with Play** is the payment path for **in-app purchases and subscriptions**. It asks for a
+merchant account: business details, tax data and a bank account. Google then takes 15% to 30% of
+each sale.
+
+**AdMob** is the ad path. It pays per impression and per click, it needs no merchant account, and
+Google takes no share of the ad revenue. Random Recall uses AdMob only.
+
+The app has no purchase, no subscription and no paywall. A merchant account would add legal and tax
+work and earn nothing. The card stays empty, and that is correct.
+
 ---
 
 ## Part B — Every release, start to finish
