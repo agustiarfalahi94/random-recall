@@ -146,14 +146,46 @@ message from AdMob is the result of the review.
 
 ### A5. Confirm the deletion page works — owner (not run yet)
 
-1. Open https://random-recall-app.web.app/privacy/delete-account.html.
-2. Sign in with a test account that has at least one question and one practice record.
-3. Type `DELETE` and press the red button.
-4. Confirm the page says the account is deleted.
-5. Open the app on a phone and sign in with that account. The app must refuse, because the
-   account no longer exists.
+Use a fresh email account, not a real user. A plus address on the owner's own mailbox works:
+`agustiarfalahi+a5@gmail.com`. The verification mail arrives in the normal inbox.
 
-If step 3 stops with "The form on this page is not switched on yet", the web config is missing.
+**Part 1 — make the test account.**
+
+1. In the app, sign out of the real account.
+2. Tap **Sign Up** and use `agustiarfalahi+a5@gmail.com` with a password you can type twice.
+3. Open the verification mail and tap the link. Sync stays off until the address is verified.
+4. In the app, sign in with that account again.
+5. Tap **+** → **New Question**, type a short question, and tap **Add Question**.
+6. Make one practice record. A test notification does **not** count: it opens the practice
+   screen and writes no score. Set **Notification schedule**, then answer the next real reminder
+   from the notification shade. If a reminder will not come today, add one document by hand in
+   Firestore under `users/{uid}/score_records` with any fields.
+7. Wait 10 seconds. Auto-backup writes 5 seconds after a local change.
+8. In Firestore, open `users/{uid}`. It must hold at least one `questions` document and one
+   `score_records` document. Do not continue before both exist.
+9. In the app, sign out again, so the app writes nothing more to this account.
+
+**Part 2 — delete it from the browser.**
+
+10. Open https://random-recall-app.web.app/privacy/delete-account.html.
+11. Type the same email and password in the email form and sign in.
+12. Type `DELETE` and press the red button.
+13. Read the result. The page must say "Your account and data are deleted. You can close this
+    page."
+
+**What proves the deletion worked — check all four.**
+
+| Check | Proof |
+|---|---|
+| The page | "Your account and data are deleted…" shows, and the signed-in block hides |
+| Firebase Authentication → Users | The email is no longer in the list |
+| Firestore → `users` | No document with that uid, and no `questions` or `score_records` under it |
+| The app | Sign-in with that email and password fails with "do not match an account" |
+
+A message is not a proof. "The server refused the request" means App Check blocked the write, and
+the account still exists.
+
+If step 12 stops with "The form on this page is not switched on yet", the web config is missing.
 See `site/README.md` → **Deletion page setup**.
 
 ---

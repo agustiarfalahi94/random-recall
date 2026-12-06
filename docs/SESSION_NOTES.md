@@ -1689,5 +1689,18 @@ days, and the owner reads the result on **App settings**.
 matters again if an address on a custom domain is ever bought. Nothing in the store listing or the
 site changes now.
 
+**A5 has a trap: a test notification writes no practice record.** Runbook A5 asks for one question
+and one practice record. Two code facts make that harder than it reads.
+
+- A score record comes only from a real reminder. `sendTestNotification` routes to the practice
+  screen with `isPractice: true`, and both question screens skip `insertScoreRecord` in that case.
+  So the owner answers a scheduled reminder, or adds one `score_records` document by hand.
+- An email sign-up stays unverified until the link is tapped, and `SyncService.performBackup`
+  returns early for an unverified user. A test account with no verified address never reaches
+  Firestore, so the deletion test would prove nothing.
+
+The runbook now gives the full step list and the four proofs. A page message is not a proof. The
+account being absent from **Authentication → Users** is.
+
 **Not covered.** AdMob has not answered the review. Runbook A5 is still not run, so no account has
 been deleted through the web page yet.
