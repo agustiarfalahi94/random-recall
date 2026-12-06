@@ -1,7 +1,7 @@
 # Hand-off to Tama — access, App content, and the steps for each release
 
 `store/DEPLOYMENT_RUNBOOK.md` is the full path from a merged release to a live app. This file is
-the message for Tama. It has two parts.
+the message for Tama. It has two parts. The last section says what to check before you send it.
 
 - **Part 1 — send now.** Two requests. There is no build file, because no new release waits on it.
 - **Part 2 — every release.** The five items to send, then the steps Tama follows.
@@ -177,9 +177,12 @@ app opens, Google sign-in completes, one reminder fires, one question can be ans
 
 ## Before sending
 
-- Open **Users and permissions** yourself and read the four rows. If a row is already on, remove it
-  from the message, so Tama sees only the work that is left.
-- Open **App content** and read the state of each row. The message asks for the empty rows only.
+- Open **Users and permissions** and read the four rows. Remove a permission that is already on, so
+  Tama sees only the work that is left.
+- **Policy → App content** can refuse to open for the owner. The owner account holds **Manage store
+  presence** only, and this screen needs **Manage policy declarations**. If Play shows "You do not
+  have permission", send the App content list unchanged. That refusal is the reason request 1
+  exists.
 - Do not claim a permission is missing without reading that screen on the day you send the message.
 
 ## After Tama replies

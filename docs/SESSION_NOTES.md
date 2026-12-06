@@ -1822,6 +1822,19 @@ open today (three permissions and the App content rows), and the five files plus
 release. Indonesian first, English copy for the record. It points at runbook A1, A3, B2, B3 and B5,
 so the two files must change together.
 
-**Not covered.** No new AAB exists, so the validator fix is not on any device and not on Play. A5
-part 1 still waits for a build that holds the fix and an App Check token that Firebase accepts.
+**The XTab holds the fix now.** A debug APK built from `c3ba52a` is installed on the ADVAN XTab
+(`1.2.2`, debuggable). A debug build uses the App Check debug provider, so it prints a secret
+instead of failing. The install replaces the sideloaded release build and clears the app data. The
+secret is `270a68da-c415-4445-acca-1acaa5e77e4e`. Add it in the Firebase console before A5 part 1
+runs: App Check → Apps → the Android app → **Manage debug tokens**. Without it Firestore refuses
+every write. `ProfileService.deleteAccountEmailAuth` deletes the Firestore data before it deletes
+the account, so the delete stops at the first refused write and the account stays.
+
+**A limit on the pre-send check.** The owner account holds **Manage store presence** only. **Policy →
+App content** needs **Manage policy declarations**, so that screen can refuse to open for the owner.
+The "Before sending" section of `store/TAMA-HANDOFF.md` now says to send the App content list
+unchanged when Play refuses the screen.
+
+**Not covered.** No new AAB exists, so the validator fix is not on Play. A5 part 1 still needs the
+debug token above, and then one signed-in delete on the XTab.
 
