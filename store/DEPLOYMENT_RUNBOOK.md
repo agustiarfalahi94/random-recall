@@ -68,6 +68,10 @@ left menu of the current console.
 Tags do not raise a keyword rank. They group the app for **Similar apps**, for the Explore rows and
 for the peer group in the console. Choose them, then do not touch them again in the same release.
 
+**Done on 2026-12-06.** The website and the privacy URL are set. The tags are Education, Study
+guide and Test preparation. A tag must match the app, so "Study" alone and the flashcard tags
+are not used.
+
 ### A3. App content — Tama, **Policy → App content**
 
 Open each row. Fill it from `store/PLAY_STORE_LISTING.md`.
@@ -117,6 +121,10 @@ after the clear.
 8. Click **Continue**. The status moves from **Requires review** to **Ready** in 2–3 days.
 9. Open https://admob.google.com/v2/apps/ list. Use **App visibility** to hide the duplicate.
 
+**Done on 2026-12-06.** The store details on the duplicate were cleared. The store link is now on
+`~8799782807`, and AdMob shows step 3 **Verify app**. AdMob is reviewing the app, and it crawls
+`app-ads.txt` in this step. Wait 2–3 days, then open **App settings** and read the status.
+
 AdMob reads the developer website from the Play listing. A4 puts it there. Then AdMob can find
 `app-ads.txt` on that host.
 
@@ -133,9 +141,10 @@ the developer website in the Play listing, character for character.
 
 The page "We couldn't verify …" appears until both A2 and A4 are done. It is not a failure of
 the app. AdMob says "We didn't find a developer website in your app listing on Google Play", which
-is a Play Console value, not a file on this site.
+is a Play Console value, not a file on this site. Both steps are done on 2026-12-06, so the next
+message from AdMob is the result of the review.
 
-### A5. Confirm the deletion page works — owner
+### A5. Confirm the deletion page works — owner (not run yet)
 
 1. Open https://random-recall-app.web.app/privacy/delete-account.html.
 2. Sign in with a test account that has at least one question and one practice record.

@@ -1670,3 +1670,24 @@ stop in the same month. Gmail aliases and Workspace identities continue to work.
 The free custom-domain plan must not depend on that feature. Forwarding into Gmail stays, so mail
 is read there. To answer from `support@`, use the mail host's own webmail or add the account to
 the Gmail mobile app, which Google keeps.
+
+## 43. The Play and AdMob blocks are cleared (2026-12-06)
+
+**Play Console.** The developer website and the privacy URL are now on **Store settings → Store
+listing contact details**. The tags are Education, Study guide and Test preparation. "Study"
+alone and the flashcard tags were left out, because a tag must be obvious to a user who never saw
+the app.
+
+**AdMob.** The store details on the duplicate app `~8780059328` were cleared with the help page
+13683020 procedure. The Play listing now links to the real app `~8799782807`, which holds the two
+ad units. The wizard shows step 3 **Verify app**, so the link and the verification request are in.
+AdMob crawls `https://random-recall-app.web.app/app-ads.txt` in this step. The review takes 2–3
+days, and the owner reads the result on **App settings**.
+
+**Email: no paid domain.** The owner chose to skip a custom domain. The support address stays
+`agustiarfalahi@gmail.com`, and no DNS records are needed. Section 42c stays as a record only: it
+matters again if an address on a custom domain is ever bought. Nothing in the store listing or the
+site changes now.
+
+**Not covered.** AdMob has not answered the review. Runbook A5 is still not run, so no account has
+been deleted through the web page yet.
