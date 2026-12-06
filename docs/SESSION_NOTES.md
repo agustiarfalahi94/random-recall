@@ -1649,6 +1649,18 @@ be hidden with **App visibility**, but AdMob does not delete apps.
 Linking the store to `~8780059328` would look correct in the apps list and be wrong in practice:
 the verified app would carry no traffic, and the app that serves ads would stay unverified.
 
+**The block found on 2026-12-06.** The search in **Add stores to app** shows the Play listing as
+**Added**, and **Continue** is grey, because the duplicate holds the link. A store ID links to one
+AdMob app at a time. AdMob help 13683020 is the fix: duplicate → App settings → App store details →
+**Edit** → **Clear store details** → Save. The page states that a clear lets you "reuse its package
+name or store ID in a different app". Then the real app takes the link, and the duplicate loses ad
+serving. It has no ad units, so the loss is zero.
+
+**Play Console paths that changed.** The current console has no "Contact details" item in the left
+menu. The website and the privacy URL are on **Store settings → Store listing contact details →
+Edit**. Tags are on the same page, under **App category**. The owner's app ID in the console URL is
+`4973753372253495604` and the developer ID is `5283230677261898389`.
+
 ### 42c. Gmail "Send mail as" ends in January 2027 (2026-12-06)
 
 Google support page 17101213 says that from January 2027 Gmail stops the "Send as" feature for

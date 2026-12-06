@@ -47,12 +47,26 @@ permission in the tables below is a request to Tama, not a task the owner can fi
 
 4. Save. Ask Tama to confirm the save, because the screen does not send a mail.
 
-### A2. Store settings — Tama, **Store presence → Main store listing**
+### A2. Store settings — owner, **Store settings** page
 
-1. Paste the rows of `store/PLAY_STORE_LISTING.md` → **Store settings**.
-2. Set **Website** to `https://random-recall-app.web.app/`.
-3. Set **Privacy policy** to `https://random-recall-app.web.app/privacy/`.
-4. Save.
+Open this page: https://play.google.com/console/u/0/developers/5283230677261898389/app/4973753372253495604/store-settings
+
+It holds the category, the tags and the contact details. There is no "Contact details" item in the
+left menu of the current console.
+
+1. Paste the text rows of `store/PLAY_STORE_LISTING.md` into the store listing. The listing is
+   edited on the **Store listings → Default store listing** page.
+2. In **Store listing contact details**, click **Edit**.
+3. Set **Website** to `https://random-recall-app.web.app/`.
+4. Set **Privacy policy** to `https://random-recall-app.web.app/privacy/`.
+5. Keep the email address.
+6. Save.
+7. In **App category**, click **Manage tags**. Add tags that describe the app. The limit is five.
+   A tag must be obviously true for a user who never saw the app.
+8. Save.
+
+Tags do not raise a keyword rank. They group the app for **Similar apps**, for the Explore rows and
+for the peer group in the console. Choose them, then do not touch them again in the same release.
 
 ### A3. App content — Tama, **Policy → App content**
 
@@ -88,11 +102,20 @@ There are **two apps** in the AdMob account. Only one is real:
 The real app is the one with the ad units, because the units in `lib/core/ads/ad_config.dart`
 belong to it. An ad unit cannot move to another AdMob app.
 
-1. Open https://admob.google.com/v2/apps/8799782807/settings.
-2. Click **Link to Google Play** in **App store details**.
-3. Search `com.inkpebble.randomrecall` and select the listing.
-4. Click **Continue**. The status moves from **Requires review** to **Ready** in 2–3 days.
-5. Open https://admob.google.com/v2/apps/ list. Use **App visibility** to hide the duplicate.
+**The Play listing can link to one AdMob app only.** The duplicate already holds the link, so the
+search shows **Added** and the **Continue** button stays grey. Clear the link on the duplicate
+first. The AdMob help page 13683020 gives these steps, and it says the store ID is free to reuse
+after the clear.
+
+1. Open https://admob.google.com/v2/apps/8780059328/settings.
+2. In **App store details**, click **Edit**.
+3. Click **Clear store details**.
+4. Click **Save**. Ad serving stops for this app. It has no ad units, so nothing is lost.
+5. Open https://admob.google.com/v2/apps/8799782807/settings.
+6. Click **Link to Google Play** in **App store details**.
+7. Search `com.inkpebble.randomrecall` and select the listing.
+8. Click **Continue**. The status moves from **Requires review** to **Ready** in 2–3 days.
+9. Open https://admob.google.com/v2/apps/ list. Use **App visibility** to hide the duplicate.
 
 AdMob reads the developer website from the Play listing. A4 puts it there. Then AdMob can find
 `app-ads.txt` on that host.
