@@ -1787,3 +1787,41 @@ checked against a path that never held a document.
 **Not covered.** The app-side proof still needs an account the app can make. The `+` validator
 blocks the runbook address, and the sideloaded build fails App Check. That is section 44, and it is
 not fixed yet.
+
+## 45. The `+` validator is fixed, and the runbook gets a message for Tama (2026-12-06)
+
+**The validator.** `email_signup_screen.dart` and `email_auth_screen.dart` both checked the address
+with `^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$`. The pattern has no `+`, so `agustiarfalahi+a5e@gmail.com`,
+the address runbook A5 tells the owner to use, was refused before Firebase Authentication saw it.
+Both patterns now read `^[\w\-\.+]+@([\w-]+\.)+[\w-]{2,4}$`, and a comment names the reason. The
+rest of the check is unchanged: one `@`, a dot in the domain, and a 2–4 letter last part.
+
+This is the owner's answer **A** to the decision in section 44b. It travels inside PR #81, so the
+fix and the record of the A5 run that found it land together.
+
+**Why the fix is safe.** A plus sign is a legal character in the local part of an address, and
+Firebase Authentication accepts it. The field is a convenience check only; the server still decides
+whether an address is valid and whether it exists. An address without `+` behaves exactly as before.
+
+**The runbook question.** In a company the runbook is a contract between teams: it names who does a
+step and who validates it, and the signature is what makes a release auditable. This project has
+three actors, not two teams — the owner, Tama, and Google — and one of the two people cannot read
+this repository. So the file has two jobs here, and they are separate:
+
+1. **A permission map.** It says which step needs a Play Console permission, and it writes that step
+   as a request to Tama. That is the job that keeps a release from stalling.
+2. **A validation record.** Only step B4 and the A5 proof are real validation. Every other step is a
+   description of an action, not a check with a signature.
+
+The gap is visible: no step names who validates it. `store/TAMA-HANDOFF.md` closes the half that can
+be closed without a second person — it gives Tama the steps and gives the owner the three things to
+read after Tama replies.
+
+**The new file.** `store/TAMA-HANDOFF.md` holds the message for Tama in two parts: the two requests
+open today (three permissions and the App content rows), and the five files plus ten steps of a
+release. Indonesian first, English copy for the record. It points at runbook A1, A3, B2, B3 and B5,
+so the two files must change together.
+
+**Not covered.** No new AAB exists, so the validator fix is not on any device and not on Play. A5
+part 1 still waits for a build that holds the fix and an App Check token that Firebase accepts.
+

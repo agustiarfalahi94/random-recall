@@ -195,7 +195,7 @@ of the four addresses returns `INVALID_LOGIN_CREDENTIALS`.
 | The page | Pass. The success text shows, and the signed-in block hides |
 | Firebase Authentication → Users | Pass. A sign-in for each of the four addresses fails |
 | Firestore → `users` | Pass. The profile, one question and one practice record existed before the delete, and an admin listing of the tree printed nothing after it |
-| The app | Not run. The app cannot make the test account |
+| The app | Not run. It needs a build with the `+` validator fix, and a build that App Check accepts |
 
 A delete that comes more than a few minutes after the sign-in stops with "For your safety the
 session expired". Sign in again and press the red button at once.
@@ -207,11 +207,14 @@ Firestore has no `size` property in rules; Cloud Storage has one. The check rais
 error is a deny. Deletes passed only because `request.resource == null` short-circuits first.
 The fault was live from 2026-08-06, so cloud backup failed for every user in that time. The rules
 are fixed and deployed, and A5 passed with data afterwards. Firestore rejects a document above
-1 MiB by itself, so the write needs no size check. The email validator in the app
-rejects `+` addresses (`^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$`). A plus address is the only fresh
-address that reaches the owner's inbox, so Part 1 step 2 fails as written. The installed build is
-also sideloaded: App Check reports "Too many attempts", the app sends a placeholder token, and the
-sign-up shows "Sign up failed" after Firebase Authentication has already made the account.
+1 MiB by itself, so the write needs no size check.
+
+The email validator in the app refused `+` addresses until 2026-12-06
+(`^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$`). It now allows `+`, so Part 1 step 2 works on a build that
+holds the fix. An older installed build still refuses the address, and a plus address is the only
+fresh address that reaches the owner's inbox. The installed build is also sideloaded: App Check
+reports "Too many attempts", the app sends a placeholder token, and the sign-up shows "Sign up
+failed" after Firebase Authentication has already made the account.
 
 If step 12 stops with "The form on this page is not switched on yet", the web config is missing.
 See `site/README.md` → **Deletion page setup**.
@@ -252,7 +255,8 @@ python3 tools/preflight.py
 
 ### B2. Send one message to Tama — owner
 
-Attach or link these five items:
+`store/TAMA-HANDOFF.md` holds the same five items and the same steps as one paste-ready message.
+Send that file when Tama needs the whole path. Attach or link these five items:
 
 | # | Item | Source |
 |---|---|---|

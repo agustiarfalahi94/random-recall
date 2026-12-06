@@ -134,8 +134,11 @@ class _EmailSignupScreenState extends State<EmailSignupScreen> {
                   if (value == null || value.isEmpty) {
                     return l10n.validationEnterEmail;
                   }
+                  // A plus address (name+tag@host) is a normal address.
+                  // Firebase Authentication accepts it, and it is the only
+                  // fresh address that reaches one mailbox.
                   if (!RegExp(
-                    r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
+                    r'^[\w\-\.+]+@([\w-]+\.)+[\w-]{2,4}$',
                   ).hasMatch(value)) {
                     return l10n.validationValidEmail;
                   }
