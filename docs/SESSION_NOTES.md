@@ -77,7 +77,7 @@ Branches: `develop` & `main` in sync. Working tree should be clean after commits
 - **No IAP / no entitlement** — RevenueCat and `purchases_flutter` were removed. Do not add a client-trusted `is_premium` flag back (it used to be restored from the user-writable Firestore doc, i.e. self-grantable).
 - **iOS**: dependency upgrades changed iOS plugin versions — run `flutter build ios --no-codesign` to validate before any iOS release. **STATUS: explicitly deferred — iOS is not a near-term target ("maybe next year, maybe never"). Do NOT spend time on iOS validation unless the user says they're targeting iOS.** (Note: `app_settings` 8.x was skipped because it requires Swift Package Manager; revisit that choice only if iOS becomes real.)
 - **Play Store**: release signing exists locally; CI release signing + Play upload steps are commented out in the workflow ("FUTURE" section in `CI_CD_SETUP.md`). Data Safety form + privacy policy needed.
-- Firestore rules: deployed ✅ (100 KB write cap live).
+- Firestore rules: deployed ✅. The 100 KB write cap that was live from 2026-08-06 is removed, because it blocked every write (section 44b).
 - **Device test 2026-11-14 (Xiaomi 12T / 22071212AG, Android 15, Wi-Fi):** installed the `0.14.0+53` debug APK. With Private DNS set to `dns.adguard.com` **no ad can load** — GMS logs `CronetUrlRequest: net::ERR_CONNECTION_REFUSED` and `Ad failed to load : 0`, because AdGuard refuses the ad domains. Turning Private DNS off fixes it immediately. With it off: `canRequestAds=true`, `banner loaded (320x50)`, and the banner is visible on Home, Settings and Profile, absent on the question screen (`enterExcludedScreen()`), and back on Home after closing it. Question-screen screenshots are black **by design** — `MainActivity` sets `FLAG_SECURE` around quiz screens via `lib/core/utils/screen_security.dart`; use `uiautomator dump` (`grep 'Test Ad'`) to verify the banner structurally instead of `screencap`. Note: the "Ad privacy settings" row does not appear in Settings while the debug geography is `disabled` and no consent message is published — that is the documented UMP behaviour, not a bug.
 - **Production-readiness audit (2026-11-13) — code is launch-ready, the release package is not.** Verified good: per-user Firestore rules with default deny, App Check wired (Play Integrity in release), no keystore/`google-services.json`/`key.properties`/`.env` in git, `targetSdk 36` / `minSdk 24` / `versionCode 52`, Crashlytics + Analytics wired, seven maintained docs. Still open: **Play App Signing SHA-1 not registered in Firebase** (Google Sign-In will fail for Play installs — the top blocker), App Check *enforced* per product in the Firebase console, real AdMob IDs + a published consent message, privacy-policy and account-deletion URLs, Data Safety form, store assets, closed testing (12 testers / 14 days). CI now also builds the Play AAB on `v*` tags. PII in release logs and the dead RevenueCat proguard keeps were fixed in the same pass.
 
@@ -1750,3 +1750,40 @@ proof (a sign-in that fails after deletion) was not run.
 **Two possible fixes, not applied.** Allow `+` in both validators, and read the live rules against
 `firestore.rules`. Both need an owner decision, because one changes the app and the other can change
 what every client may write.
+
+### 44b. Root cause: Firestore has no `size` property, so every write failed (2026-12-06)
+
+The owner answered with option B and asked for the rules to be deployed. The deploy printed
+"latest version of firestore.rules already up to date, skipping upload", so the live ruleset was
+the repository file all along. The fault was inside that file.
+
+**The line.** `allow write: if ... && (request.resource == null || request.resource.size < 100000)`.
+`request.resource.size` is a Cloud Storage property. In Cloud Firestore the `Resource` type has
+`data` and `id`, and no size. The expression raises an error, and the rules engine treats an error
+as a deny.
+
+**Why only writes failed, and why nobody saw it.**
+
+1. A create or an update evaluates the right side of the `||`, which errors, so the write is denied.
+2. A delete makes `request.resource == null` true, and the `||` short-circuits, so the delete passes.
+3. `SyncService` catches the `permission-denied`, so the app shows no error and the local data stays
+   on the phone.
+
+The commit `ebe235c` added the cap on 2026-08-06. From that day to this one, no account could save
+to Firestore. This session found it only because A5 tried to write a test document.
+
+**The fix.** The condition is removed, and a comment in `firestore.rules` names the reason. Firestore
+already refuses a document above 1 MiB, which is the limit the cap was trying to copy. The rule now
+reads `allow write: if request.auth != null && request.auth.uid == userId;`. `firebase.json` gained a
+`firestore` target that points at the file, because the deploy could not find one. Deployed on
+2026-12-06.
+
+**A5 then passed, with data.** Account `agustiarfalahi+a5e@gmail.com` held a profile document, one
+question and one practice record. The page deleted the tree and the account, the success text
+showed, and a sign-in returns `INVALID_LOGIN_CREDENTIALS`. An admin listing of
+`users/{uid}` printed nothing afterwards; on an empty path that command prints nothing, which was
+checked against a path that never held a document.
+
+**Not covered.** The app-side proof still needs an account the app can make. The `+` validator
+blocks the runbook address, and the sideloaded build fails App Check. That is section 44, and it is
+not fixed yet.

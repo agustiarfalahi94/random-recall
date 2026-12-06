@@ -3,12 +3,15 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // Users can only read/write their own data tree.
-    // Writes are additionally capped at 100 KB per document so a leaked or
-    // debug token can't be used for unbounded storage abuse.
+    // Firestore has no byte-size property in rules: `request.resource.size`
+    // exists in Storage rules only, and here it raises an error, which the
+    // engine treats as deny. That condition blocked every create and update
+    // from 2026-08-06 to 2026-12-06, and deletes passed only because
+    // `request.resource == null` short-circuits first. Cloud Firestore already
+    // rejects a document above 1 MiB by itself, so the write has no size check.
     match /users/{userId}/{document=**} {
       allow read: if request.auth != null && request.auth.uid == userId;
-      allow write: if request.auth != null && request.auth.uid == userId
-        && (request.resource == null || request.resource.size < 100000);
+      allow write: if request.auth != null && request.auth.uid == userId;
     }
 
     // Deny everything else by default

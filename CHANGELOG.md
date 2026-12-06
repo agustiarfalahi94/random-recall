@@ -7,6 +7,9 @@ Format: **Added** · **Fixed** · **Changed** · **Removed** · **Improved**
 
 ## [Unreleased]
 
+### Fixed
+- **Cloud backup writes again: one wrong property in `firestore.rules` blocked every save.** The rule added on 2026-08-06 capped a write with `request.resource.size < 100000`. Firestore has no `size` property in the rules language — Cloud Storage has one — so the check raised an error, and Firestore treats an error as a deny. Every create and update under `users/{uid}` failed from that day, and deletes passed only because `request.resource == null` short-circuits first. The app hid the result, so backup has failed silently for every signed-in user since that build. The condition is removed: Firestore rejects a document above 1 MiB by itself. Deployed to `cloud.firestore` on 2026-12-06, and a full save, read back and account deletion then passed on a test account.
+
 ### Added
 - **`app-ads.txt` is served, so AdMob can verify the website.** AdMob reads a seller file from the developer website named in the Play listing. `site/app-ads.txt` now answers at the domain root with publisher `pub-5748487724665031`. Without it AdMob keeps the app on "Requires review", and a buyer has less reason to pay for an inventory it cannot verify.
 - **Account deletion now works on the website, without the app.** The public delete page told the reader to open the app, or to wait up to 30 days for an email reply. It now signs the reader in with Google or with email and password, deletes every stored question, topic, practice record and profile field, deletes the sign-in account itself, and signs out. It runs on the visitor's own session and the existing Firestore rules, so it needs no server and no paid Firebase plan. The page still works as a plain email request while the form is switched off.

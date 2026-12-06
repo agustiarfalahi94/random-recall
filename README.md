@@ -87,9 +87,14 @@ isolated behind services so the UI does not own backend policy.
 
 [`firestore.rules`](firestore.rules) denies access by default. A signed-in
 user can read or write only the `/users/{userId}` tree where the path user ID
-matches `request.auth.uid`; writes are capped at 100 KB per document. New
-collections are closed until an explicit rule is added. Firebase App Check is
-enabled in production to reduce unauthorized use of Firebase resources.
+matches `request.auth.uid`. The rules add no size check: the rules language has
+no byte-size property for a document, and Firestore already rejects a document
+above 1 MiB. New collections are closed until an explicit rule is added.
+Firebase App Check is enabled in production to reduce unauthorized use of
+Firebase resources.
+
+Deploy a rules change with `firebase deploy --only firestore:rules`. The
+`firestore` target in `firebase.json` points at `firestore.rules`.
 
 ### Environment variables and secrets
 

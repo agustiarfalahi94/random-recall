@@ -185,29 +185,29 @@ Use a fresh email account, not a real user. A plus address on the owner's own ma
 A message is not a proof. "The server refused the request" means App Check blocked the write, and
 the account still exists.
 
-**Result on 2026-12-06.** Part 2 ran on the live page with three test accounts:
-`agustiarfalahi+a5@gmail.com`, `agustiarfalahi.a5b@gmail.com` and `agustiarfalahi+a5c@gmail.com`.
-The page reported success each time, and a later sign-in with each of the three addresses returns
-`INVALID_LOGIN_CREDENTIALS`.
+**Result on 2026-12-06.** The procedure ran on the live page with four test accounts:
+`agustiarfalahi+a5@gmail.com`, `agustiarfalahi.a5b@gmail.com`, `agustiarfalahi+a5c@gmail.com` and
+`agustiarfalahi+a5e@gmail.com`. The page reported success each time, and a later sign-in with each
+of the four addresses returns `INVALID_LOGIN_CREDENTIALS`.
 
 | Check | Result |
 |---|---|
 | The page | Pass. The success text shows, and the signed-in block hides |
-| Firebase Authentication → Users | Pass. A sign-in for each of the three addresses fails |
-| Firestore → `users` | Not proven. No document ever existed under a test account |
+| Firebase Authentication → Users | Pass. A sign-in for each of the four addresses fails |
+| Firestore → `users` | Pass. The profile, one question and one practice record existed before the delete, and an admin listing of the tree printed nothing after it |
 | The app | Not run. The app cannot make the test account |
 
 A delete that comes more than a few minutes after the sign-in stops with "For your safety the
 session expired". Sign in again and press the red button at once.
 
-**Limit 1: the live Firestore rules refuse every create and update.** The web page and the REST
-API returned `permission-denied` for each write under `users/{uid}` with a verified account, while
-the same account could read and delete. The rules in this repository allow that write, so the live
-ruleset is not the file in this repository. Read the live text in **Firestore → Rules**. If it
-refuses writes for all clients, cloud backup fails for every user, and that stops a release. The
-deletion path is not blocked by it: a delete of a missing document was accepted.
-
-**Limit 2: the app cannot make the test account of step 2.** The email validator in the app
+**The first run found a real fault: the rules blocked every write.** The page and the REST API
+returned `permission-denied` for each create and update under `users/{uid}`, while the same account
+could read and delete. The cause was one condition in `firestore.rules`: `request.resource.size`.
+Firestore has no `size` property in rules; Cloud Storage has one. The check raised an error, and an
+error is a deny. Deletes passed only because `request.resource == null` short-circuits first.
+The fault was live from 2026-08-06, so cloud backup failed for every user in that time. The rules
+are fixed and deployed, and A5 passed with data afterwards. Firestore rejects a document above
+1 MiB by itself, so the write needs no size check. The email validator in the app
 rejects `+` addresses (`^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$`). A plus address is the only fresh
 address that reaches the owner's inbox, so Part 1 step 2 fails as written. The installed build is
 also sideloaded: App Check reports "Too many attempts", the app sends a placeholder token, and the
