@@ -1631,3 +1631,30 @@ point at the package. Until both exist AdMob cannot start the crawl, and it keep
 
 **Not covered.** The AdMob crawl has not run against the new file: it needs the Play listing field
 first.
+
+### 42b. The two AdMob apps (2026-12-06)
+
+The AdMob account holds two Android apps for the same product, and they are not equal.
+
+| AdMob app ID | Ad units | Google Play link |
+|---|---|---|
+| `~8799782807` | 2 active (banner `…/2809264532`, interstitial `…/3438646461`) | none |
+| `~8780059328` | 0 | `com.inkpebble.randomrecall` |
+
+The app is built against `~8799782807`. The ad unit IDs in `ad_config.dart` sit under it, and an
+ad unit cannot move between AdMob apps. So `~8799782807` is the real app, and it is the one that
+needs the store link. `~8780059328` is an empty duplicate made by a second **Add app** run. It can
+be hidden with **App visibility**, but AdMob does not delete apps.
+
+Linking the store to `~8780059328` would look correct in the apps list and be wrong in practice:
+the verified app would carry no traffic, and the app that serves ads would stay unverified.
+
+### 42c. Gmail "Send mail as" ends in January 2027 (2026-12-06)
+
+Google support page 17101213 says that from January 2027 Gmail stops the "Send as" feature for
+addresses that Google does not host, on the web and in the mobile apps. Gmailify and POP fetching
+stop in the same month. Gmail aliases and Workspace identities continue to work.
+
+The free custom-domain plan must not depend on that feature. Forwarding into Gmail stays, so mail
+is read there. To answer from `support@`, use the mail host's own webmail or add the account to
+the Gmail mobile app, which Google keeps.

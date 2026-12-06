@@ -78,10 +78,21 @@ give a page that only explains a policy.
 
 ### A4. Link AdMob to the listing — owner
 
+There are **two apps** in the AdMob account. Only one is real:
+
+| AdMob app | App ID | Ad units | Action |
+|---|---|---|---|
+| `Random Recall` | `ca-app-pub-5748487724665031~8799782807` | 2 active | Link Google Play here. This is the real app |
+| `Random Recall: …` | `ca-app-pub-5748487724665031~8780059328` | 0 | Duplicate. Hide it, and do not link it |
+
+The real app is the one with the ad units, because the units in `lib/core/ads/ad_config.dart`
+belong to it. An ad unit cannot move to another AdMob app.
+
 1. Open https://admob.google.com/v2/apps/8799782807/settings.
 2. Click **Link to Google Play** in **App store details**.
 3. Search `com.inkpebble.randomrecall` and select the listing.
 4. Click **Continue**. The status moves from **Requires review** to **Ready** in 2–3 days.
+5. Open https://admob.google.com/v2/apps/ list. Use **App visibility** to hide the duplicate.
 
 AdMob reads the developer website from the Play listing. A4 puts it there. Then AdMob can find
 `app-ads.txt` on that host.
